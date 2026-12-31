@@ -1,0 +1,111 @@
+<template id="lab_template">
+    <input id="details-${id}" class="details hidden" type="radio" name="radio-lab" />
+    <div class="lab border-${color}">
+        <a href="${firebase_dynamic_link}" aria-label="${title}"><div class="compass ${needle_class}"></div></a>
+        <label for="details-${id}" class="image"><img src="${key_image_url}" alt="" /></label>
+        <label for="details-${id}">
+            <div for="details-${id}" class="title text-accent"><span class="${linear_class}">${_nr}</span>) ${title}</div>
+        </label>
+        <div class="flex plain">
+           <a href="#id-${adventure_id}" class="adventure">${adventure}</a>
+            <label for="details-${id}" class="stages">${stages} <span data-i18n-key="labs-stages">locations</span></label>
+           <label for="country-${id}" class="flex right">
+                <input id="country-${id}" type="checkbox" />
+                <div class="country">{$country}</div>
+                <div class="flag"></div>
+            </label>
+        </div>
+        <div class="details blur">
+            <label for="themes-${id}" class="flex">
+                <div class="owner">The Pythons</div>
+                <div>
+                <span class="location">${position}</span>
+                </div>
+            </label>
+            <input id="themes-${id}" type="checkbox" />
+            <label for="themes-${id}" class="properties">
+                <div>
+                    <i class="icon star"></i>&hairsp;
+                    <span class="ratings-average">avg</span>&hairsp;
+                    (<span class="ratings-total-count">tot</span>)
+                </div>
+                <div>
+                    <i class="icon timer"></i>&hairsp;
+                    <span class="median-time-to-complete">time</span>&hairsp;
+                    <div data-i18n-key="unit-minute-abbr">min.</div>
+                </div>
+                <div class="themes-holder">
+                    <i class="icon label"></i>&hairsp;
+                    <span class="themes"></span>
+                </div>
+                <div class="published-holder">
+                    <i class="icon calendar-check"></i>&hairsp;
+                    <span class="published-utc">publish</span>
+                </div>
+            </label>
+            <div class="video"></div>
+            <label for="details-${id}" class="description">
+                Lorem ipsum dolor sit amet, consectetur adipiscing elit,
+                sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+                Romani ite domum.
+            </label>
+            <label for="details-${id}" class="challenge">
+                What is the airspeed velocity of an unladen swallow?
+            </label>
+            <div class="answer" data-stage="${id}">
+                <div class="alh-question-label" data-i18n-key="alh-your-answer">Deine Antwort</div>
+                <div class="alh-choices" role="group" aria-label="Antwortmöglichkeiten"></div>
+                <select class="alh-native-select" aria-hidden="true" tabindex="-1"><option data-i18n-key="labs-select" value="">Wählen:</option></select>
+                <input class="alh-answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Deine Antwort" placeholder="Antwort eingeben" data-i18n-attr="placeholder" data-i18n-key="alh-answer-placeholder" />
+                <div class="alh-actions">
+                    <button type="button" data-id="${id}" class="log-button alh-btn alh-btn-check" data-i18n-key="alh-check">Antwort prüfen</button>
+                    <button type="button" data-id="${id}" class="alh-open-button alh-btn alh-btn-open" data-i18n-key="alh-open">In Adventure Lab öffnen</button>
+                </div>
+                <div class="alh-result" role="status" aria-live="polite"></div>
+                <div class="alh-far-hint" data-i18n-key="alh-far">Du bist noch zu weit weg. Gehe näher an diese Station, dann kannst du antworten.</div>
+            </div>
+            <div class="alh-progress" data-adventure="${adventure_id}"></div>
+            <label for="details-${id}" id="journal-${id}" class="journal hidden"></label>
+        </div>
+        <label for="details-${id}" class="distance">${distance_formatted}</label>
+        <label for="details-${id}" class="bearing">${bearing_formatted}</label>
+        <button
+                id="special-update-${id}"
+                class="warning special do-not-close"
+                style="float:right; margin-right:4rem; font-size:0.6rem;"
+                data-i18n-key="labs-update"
+        >Update</button>
+    </div>
+</template>
+
+<template id="no-labs-template">
+    <input id="details-no-labs" class="details hidden" type="checkbox" checked="checked"/>
+    <div class="lab border-orange background-highlight">
+        <div  class="description">
+            <h2 data-i18n-key="labs-no-adventures">No Adventures found</h2>
+            <div data-i18n-key="labs-no-adventures-explanation">
+                No Adventures near.
+                Go to a more interesting place,
+                or increase the block size.
+            </div>
+            <img style="width: 100%" src="./images/desert.png" />
+        </div>
+    </div>
+</template>
+
+<div id="alh-summary" class="alh-summary" aria-live="polite"></div>
+<div id="labs-holder">
+    <h2 data-i18n-key="labs-launching">Launching</h2>
+    <img style="width: 100%" src="./images/launch.png" />
+</div>
+
+<input id="details-loading-labs" class="details hidden" type="checkbox" checked="checked"/>
+<div class="lab border-orange background-highlight">
+    <div class="description">
+        <h2 data-i18n-key="labs-loading-adventures">Adventures loading</h2>
+        <div data-i18n-key="labs-loading-adventures-explanation">
+            Please be patient
+        </div>
+        <img style="width: 100%" src="./images/launch.png" />
+    </div>
+</div>

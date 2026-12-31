@@ -1,0 +1,37 @@
+{
+    "cs": {
+        "flag": "🇨🇿",
+        "language": "Čeština",
+        "locale": "cs"
+    },
+    "de": {
+        "flag": "🇩🇪",
+        "language": "Deutsch",
+        "locale": "de"
+    },
+    "en": {
+        "flag": "🇬🇧",
+        "language": "English",
+        "locale": "en"
+    },
+    "fr": {
+        "flag": "🇫🇷",
+        "language": "Français",
+        "locale": "fr"
+    },
+    "nl": {
+        "flag": "🇳🇱",
+        "language": "Nederlands",
+        "locale": "nl"
+    },
+    "pt": {
+        "flag": "🇵🇹",
+        "language": "Português",
+        "locale": "pt"
+    },
+    "sv": {
+        "flag": "🇸🇪",
+        "language": "Svenska",
+        "locale": "sv"
+    }
+}

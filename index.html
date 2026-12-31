@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="css/helper.css" />
+    <link rel="manifest" href="manifest.json" />
+	<link rel="shortcut icon" type="image/x-icon" href="favicon.ico">
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'self';
+                script-src 'self' 'unsafe-inline' https://*.paypal.com https://*.paypalobjects.com;
+                style-src 'self' 'unsafe-inline' https://*.paypal.com;
+                connect-src 'self' https://heron.alwaysdata.net/ https://*.paypal.com;
+                frame-src  https://www.youtube-nocookie.com/embed/ https://*.paypal.com;
+                img-src 'self' blob: data:
+                    https://gsmediadata.blob.core.windows.net/mediacontainer/
+                    http://sgx.geodatenzentrum.de/wmts_topplus_open/tile/1.0.0/web/default/WEBMERCATOR/
+                    https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/
+                    https://tiles.stadiamaps.com/tiles/
+                    https://tile.openstreetmap.org/
+                    https://*.tile.opentopomap.org/
+                    https://*.paypal.com https://*.paypalobjects.com
+            "
+    />
+    <style id="compass-style"></style>
+    <title>Adventure Labs Helfer</title>
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="AL Helfer" />
+    <!-- ios support -->
+    <link rel="apple-touch-icon" href="images/icons/icon-72-72.png" />
+    <link rel="apple-touch-icon" href="images/icons/icon-96-96.png" />
+    <link rel="apple-touch-icon" href="images/icons/icon-128-128.png" />
+    <link rel="apple-touch-icon" href="images/icons/icon-144-144.png" />
+    <link rel="apple-touch-icon" href="images/icons/icon-152-152.png" />
+    <link rel="apple-touch-icon" href="images/icons/icon-192-192.png" />
+    <link rel="apple-touch-icon" href="images/icons/icon-384-384.png" />
+    <link rel="apple-touch-icon" href="images/icons/icon-512-512.png" />
+    <meta name="apple-mobile-web-app-status-bar" content="#f15927" />
+    <meta name="theme-color" content="#cdeaf1" />
+    <template id="update-start-template">
+        <div><span data-i18n-key="update-updating">Updating</span>: ${text}</div>
+        <div data-i18n-key="update-takes-time">This may take some time</div>
+        <div class="small" data-i18n-key="update-window-close">This window can be closed</div>
+    </template>
+    <template id="update-finish-template">
+        <div data-i18n-key="update-ready">Update ready</div>
+        <div>${text}</div>
+    </template>
+</head>
+<body class="dark">
+<input id="symbol-menu" class="hidden" type="checkbox" />
+<input id="symbol-labs" class="hidden" type="radio" name="top" />
+<input id="symbol-map" class="hidden" type="radio" name="top" />
+<input id="symbol-settings" class="hidden" type="radio" name="top" />
+<input id="symbol-page" class="hidden" type="radio" name="top" />
+<input id="symbol-popup" class="hidden" type="checkbox" />
+<input id="authenticated" class="hidden" type="checkbox" />
+<input id="update" class="hidden" type="checkbox" />
+<input id="debug" class="hidden" data-setting-default="" type="checkbox" />
+<input id="bit-bat" class="hidden" data-setting-default="" type="checkbox" />
+<input id="bit-dodo" class="hidden" data-setting-default="" type="checkbox" />
+<input id="bit-dove" class="hidden" data-setting-default="true" type="checkbox" />
+<input id="bit-dragon" class="hidden" data-setting-default="true" type="checkbox" />
+<input id="bit-eagle" class="hidden" data-setting-default="true" type="checkbox" />
+<input id="bit-flamingo" class="hidden" data-setting-default="" type="checkbox" />
+<input id="bit-goose" class="hidden" data-setting-default="true" type="checkbox" />
+<input id="bit-owl" class="hidden" data-setting-default="true" type="checkbox" />
+<input id="bit-parrot" class="hidden" data-setting-default="true" type="checkbox" />
+<input id="bit-peacock" class="hidden" data-setting-default="true" type="checkbox" />
+<input id="bit-phoenix" class="hidden" data-setting-default="true" type="checkbox" />
+<input id="bit-rooster" class="hidden" data-setting-default="true" type="checkbox" />
+<input id="bit-swan" class="hidden" data-setting-default="" type="checkbox" />
+<input id="bit-turkey" class="hidden" data-setting-default="true" type="checkbox" />
+<input id="color-dark" class="hidden" data-setting-default="" type="radio" name="color-scheme" value="dark" />
+<input id="color-darkplus" class="hidden" data-setting-default="" type="radio" name="color-scheme" value="darkplus" />
+<input id="color-light" class="hidden" data-setting-default="" type="radio" name="color-scheme" value="light" />
+<input id="color-lightplus" class="hidden" data-setting-default="" type="radio" name="color-scheme" value="lightplus" />
+<input id="translate" class="hidden" data-setting-default="" type="checkbox" />
+<header>
+    <div id="menu" class="popup">Menu (loading)</div>
+    <div id="popup" class="popup"><div id="popup-content" class="content">Popup (loading)</div></div>
+    <span class="larger dark-blue right">&nbsp;</span>
+    <label for="symbol-menu" class="symbol">☰</label>
+    <label for="symbol-settings" class="symbol debug">⚙️</label>
+    <label for="symbol-map" id="icon-map" class="symbol" data-loading-counter="0"></label>
+    <label for="symbol-labs" id="icon-labs" class="symbol">⚗️</label>
+    <h1>Adventure Labs Helfer</h1>
+    <div id="messages" class="messages debug"> &nbsp; -- messages --</div>
+    <a id="hash" class="hidden"></a>
+    <input id="friend-bits" class="debug" data-setting-default="196672" type="number" style="height: 0.9rem; width:4rem;"/>
+</header>
+<main>
+    <div id="labs">Labs (Loading)</div>
+    <div id="map">Map (Loading)</div>
+    <div id="settings" data-changes="[]">Settings (Loading)</div>
+    <div id="page">Page (loading)</div>
+</main>
+<footer>
+    <div id="location" class="left">Getting Location</div>
+    <div style="float:right; margin-left: auto; white-space: nowrap; ">
+        <label
+            for="debug" class="hidden">🐞</label><label
+            for="translate" class="hidden">🐠</label>
+        <label
+            for="color-lightplus" class="theme sunhorizon debug inline-block"></label><label
+            for="color-light" class="theme sun">️</label><label
+            for="color-dark" class="theme moon"></label><label
+            for="color-darkplus" class="theme moonstars debug inline-block"></label>&nbsp;
+    </div>
+    <div id="timestamp">??:??:??</div>
+</footer>
+<script type="module" src="app.js"></script>
+<script type="module" src="js/helper-events.js"></script>
+</body>
+</html>

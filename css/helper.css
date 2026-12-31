@@ -1,0 +1,667 @@
+/* Adventure Labs Helfer: calm, clean look with large readable text.
+   Built on Power Walk Adventure by Friends of the Heron (EUPL 1.2). */
+
+:root {
+    --alh-accent: #2f6f8f;
+    --alh-accent-soft: #e6f0f5;
+    --alh-bg: #f4f7f8;
+    --alh-card: #ffffff;
+    --alh-text: #1d2b33;
+    --alh-muted: #4f6470;
+    --alh-line: #d5e0e6;
+    --alh-ok: #1f7a4d;
+    --alh-ok-bg: #e5f4ec;
+    --alh-bad: #a3302c;
+    --alh-bad-bg: #fbeae9;
+    --alh-warn: #8a5a00;
+    --alh-warn-bg: #fff4dc;
+}
+
+html {
+    font-size: 18px;
+}
+
+body {
+    background: var(--alh-bg);
+    color: var(--alh-text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-weight: 300;
+    line-height: 1.45;
+    -webkit-text-size-adjust: 100%;
+}
+
+body, input, select, button, textarea {
+    font-weight: 300;
+}
+
+h1, h2, h3, b, strong {
+    font-weight: 400;
+}
+
+header {
+    background: var(--alh-card);
+    border-bottom: 1px solid var(--alh-line);
+    padding-top: env(safe-area-inset-top);
+}
+
+header h1 {
+    color: var(--alh-accent);
+    font-weight: 300;
+    letter-spacing: 0.01em;
+}
+
+footer {
+    background: #e6eef2;
+    color: var(--alh-muted);
+    font-size: 0.85rem;
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+main {
+    font-size: 1rem;
+}
+
+#labs {
+    padding: 0.4rem 0.5rem 1rem;
+}
+
+/* Summary */
+.alh-summary {
+    margin: 0.3rem 0.2rem 0.6rem;
+    padding: 0.6rem 0.8rem;
+    background: var(--alh-accent-soft);
+    color: var(--alh-text);
+    border-radius: 0.8rem;
+    font-size: 1rem;
+}
+.alh-summary:empty { display: none; }
+
+/* Cards */
+#labs-holder {
+    gap: 0.55rem;
+}
+
+.lab {
+    height: auto;
+    min-height: 5.2rem;
+    background: var(--alh-card);
+    border-width: 1px;
+    border-color: var(--alh-line);
+    border-left: 6px solid var(--alh-accent);
+    border-radius: 0.9rem;
+    box-shadow: 0 1px 3px rgba(20, 40, 50, 0.06);
+    padding: 0.55rem 0.6rem 0.5rem;
+    margin-bottom: 0;
+    color: var(--alh-text);
+}
+
+.lab.border-yellow { border-left-color: var(--alh-ok); }
+.lab.border-red { border-left-color: var(--alh-bad); }
+.lab.border-orange { border-left-color: #c98a1b; }
+.lab.alh-done { border-left-color: var(--alh-ok); background: #f6fbf8; }
+
+.lab .image {
+    height: 3.6rem;
+    width: 3.6rem;
+    border-radius: 0.6rem;
+}
+
+input.details:checked ~ .lab .image {
+    border-radius: 0.6rem;
+    margin-bottom: 0.4rem;
+}
+
+.lab .title {
+    white-space: normal;
+    font-size: 1.12rem;
+    font-weight: 400;
+    line-height: 1.3;
+    color: var(--alh-text);
+    padding-right: 0.2rem;
+    padding-left: 0.5rem;
+}
+
+.lab .title .linear,
+.lab .title .random {
+    color: var(--alh-accent);
+}
+
+.lab .flex.plain {
+    padding-left: 4.1rem;
+    flex-wrap: wrap;
+    font-size: 0.95rem;
+    color: var(--alh-muted);
+}
+
+input.details:checked ~ .lab .flex.plain {
+    padding-left: 0;
+}
+
+.lab .adventure,
+.lab .stages {
+    font-size: 0.95rem;
+    line-height: 1.35;
+}
+
+.lab .distance,
+.lab .bearing {
+    position: static;
+    float: right;
+    font-size: 0.95rem;
+    line-height: 1.4;
+    color: var(--alh-muted);
+    width: auto;
+    padding: 0 0.3rem;
+}
+
+.lab .compass {
+    opacity: 0.8;
+}
+
+/* Expanded details */
+.lab .details {
+    font-size: 1rem;
+}
+
+.lab .description {
+    font-size: 1.02rem;
+    line-height: 1.5;
+    padding: 0.4rem 0.2rem;
+}
+
+.lab .challenge {
+    display: block;
+    margin: 0.6rem 0 0.4rem;
+    padding: 0.7rem 0.8rem;
+    margin-right: 0;
+    background: var(--alh-accent-soft);
+    border-radius: 0.7rem;
+    color: var(--alh-text);
+    font-size: 1.15rem;
+    font-weight: 400;
+    line-height: 1.45;
+}
+
+.lab .properties,
+.lab .owner,
+.lab .location {
+    font-size: 0.9rem;
+}
+
+/* Answer area */
+.lab .answer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    margin: 0.4rem 0 0.4rem;
+}
+
+.alh-question-label {
+    font-size: 0.95rem;
+    color: var(--alh-muted);
+}
+
+.alh-native-select { display: none !important; }
+
+.alh-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+.alh-choices:empty { display: none; }
+
+.alh-choice {
+    display: block;
+    width: 100%;
+    min-height: 3.1rem;
+    padding: 0.65rem 0.9rem;
+    text-align: left;
+    font-size: 1.08rem;
+    line-height: 1.35;
+    color: var(--alh-text);
+    background: var(--alh-card);
+    border: 2px solid var(--alh-line);
+    border-radius: 0.8rem;
+    cursor: pointer;
+}
+
+.alh-choice.selected {
+    border-color: var(--alh-accent);
+    background: var(--alh-accent-soft);
+    font-weight: 400;
+}
+.alh-choice.selected::before {
+    content: "\25CF  ";
+    color: var(--alh-accent);
+}
+
+.lab .answer input.alh-answer-input {
+    width: 100%;
+    min-height: 3.2rem;
+    padding: 0.6rem 0.8rem;
+    font-size: 1.2rem;
+    color: var(--alh-text);
+    background: var(--alh-card);
+    border: 2px solid var(--alh-line);
+    border-radius: 0.8rem;
+}
+
+.lab .answer input.alh-answer-input:focus {
+    outline: none;
+    border-color: var(--alh-accent);
+    box-shadow: 0 0 0 3px rgba(47, 111, 143, 0.18);
+}
+
+.alh-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.alh-btn {
+    width: 100%;
+    min-height: 3.1rem;
+    padding: 0.6rem 0.9rem;
+    font-size: 1.08rem;
+    border-radius: 0.8rem;
+    border: 2px solid var(--alh-accent);
+    cursor: pointer;
+}
+
+.alh-btn-check {
+    background: var(--alh-accent);
+    color: #ffffff !important;
+}
+
+.alh-btn-open {
+    background: var(--alh-card);
+    color: var(--alh-accent) !important;
+}
+
+.alh-result {
+    font-size: 1.05rem;
+    line-height: 1.4;
+    padding: 0;
+    border-radius: 0.7rem;
+}
+.alh-result:empty { display: none; }
+.alh-result.correct { padding: 0.6rem 0.8rem; background: var(--alh-ok-bg); color: var(--alh-ok); font-weight: 400; }
+.alh-result.wrong { padding: 0.6rem 0.8rem; background: var(--alh-bad-bg); color: var(--alh-bad); font-weight: 400; }
+.alh-result.almost { padding: 0.6rem 0.8rem; background: var(--alh-warn-bg); color: var(--alh-warn); }
+.alh-result.offline, .alh-result.empty { padding: 0.6rem 0.8rem; background: var(--alh-warn-bg); color: var(--alh-warn); }
+.alh-result.copied { padding: 0.6rem 0.8rem; background: var(--alh-accent-soft); color: var(--alh-text); font-weight: 400; }
+
+.alh-far-hint {
+    display: none;
+    font-size: 0.95rem;
+    color: var(--alh-muted);
+}
+
+/* Keep the original geofence rule: answering only near the station.
+   Make the locked state visible and explain it. */
+[data-distance] .answer input,
+[data-distance] .answer select,
+[data-distance] .answer .alh-choice,
+[data-distance] .answer .log-button {
+    opacity: 0.55;
+}
+.border-blue .answer input,
+.border-blue .answer select,
+.border-red .answer input,
+.border-red .answer select,
+.border-blue .answer .alh-choice,
+.border-red .answer .alh-choice,
+.border-blue .answer .log-button,
+.border-red .answer .log-button,
+[data-distance="0"] .answer select,
+[data-distance="0"] .answer input,
+[data-distance="0"] .answer .alh-choice,
+[data-distance="0"] .answer .log-button {
+    opacity: 1;
+}
+[data-distance]:not([data-distance="0"]) .lab:not(.border-blue):not(.border-red) .alh-far-hint {
+    display: block;
+}
+[data-distance]:not([data-distance="0"]) .lab:not(.border-blue):not(.border-red) .answer .alh-choice,
+[data-distance]:not([data-distance="0"]) .lab:not(.border-blue):not(.border-red) .answer .log-button {
+    pointer-events: none;
+}
+
+/* Progress per Adventure Lab */
+.alh-progress {
+    margin: 0.6rem 0 0.2rem;
+    font-size: 0.95rem;
+    color: var(--alh-muted);
+}
+.alh-bar {
+    display: block;
+    height: 0.45rem;
+    margin-top: 0.25rem;
+    background: var(--alh-line);
+    border-radius: 1rem;
+    overflow: hidden;
+}
+.alh-bar > span {
+    display: block;
+    height: 100%;
+    background: var(--alh-ok);
+}
+
+.lab .journal {
+    font-size: 1rem;
+    line-height: 1.45;
+    margin-right: 0;
+}
+
+.lab button.special {
+    font-size: 0.8rem !important;
+}
+
+/* Settings and menu: larger touch targets */
+#settings label, #settings input, #settings select, #settings button {
+    font-size: 1rem;
+}
+#settings input[type="text"], #settings input:not([type]), #settings input[type="password"], #settings input[type="number"], #settings select {
+    min-height: 2.4rem;
+    padding: 0.3rem 0.5rem;
+    border-radius: 0.5rem;
+}
+ul.menu li {
+    font-size: 1.1rem;
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+}
+
+/* Done marker on collapsed card title */
+.lab.alh-done .title::after {
+    content: " \2713";
+    color: var(--alh-ok);
+    font-weight: 400;
+}
+
+@media (min-width: 700px) {
+    .alh-actions {
+        flex-direction: row;
+    }
+    .alh-btn { width: auto; flex: 1; }
+}
+
+/* Translator edit markers only in translate mode */
+.i18n-edit { display: none; }
+#translate:checked ~ * .i18n-edit { display: inline; }
+
+/* Keep distance, bearing and compass from covering the text */
+.lab {
+    padding-right: 4.2rem;
+    padding-bottom: 0.6rem;
+}
+.lab .distance,
+.lab .bearing {
+    position: absolute;
+    top: 0.45rem;
+    float: none;
+    font-size: 0.9rem;
+    width: auto;
+}
+.lab .bearing { right: 0.6rem; }
+.lab .distance { right: 3.1rem; }
+.lab .title { padding-right: 0; }
+.lab .compass {
+    width: 2.6rem;
+    height: 2.6rem;
+    right: 0.5rem;
+    bottom: 0.45rem;
+}
+input.details:checked ~ .lab .compass {
+    opacity: 0.9;
+}
+.lab .flex.plain { padding-right: 0; }
+.alh-progress { padding-right: 3rem; }
+
+/* Collapsed cards: image | text | compass, with distance and direction on their own line */
+#labs-holder > [id^='id'] > .lab {
+    display: grid;
+    grid-template-columns: 3.8rem minmax(0, 1fr) 3rem;
+    grid-template-areas:
+        "img title compass"
+        "img meta compass"
+        "img dist compass";
+    column-gap: 0.5rem;
+    align-items: center;
+    padding: 0.55rem 0.6rem;
+}
+#labs-holder > [id^='id'] > .lab > a { grid-area: compass; align-self: center; }
+#labs-holder > [id^='id'] > .lab > .image { grid-area: img; float: none; width: 3.6rem; height: 3.6rem; }
+#labs-holder > [id^='id'] > .lab > label:not(.image):not(.distance):not(.bearing) { grid-area: title; }
+#labs-holder > [id^='id'] > .lab > .flex.plain { grid-area: meta; padding-left: 0; display: block; }
+#labs-holder > [id^='id'] > .lab > .distance,
+#labs-holder > [id^='id'] > .lab > .bearing {
+    position: static;
+    float: none;
+    display: inline-block;
+    width: auto;
+    padding: 0;
+    margin-right: 0.6rem;
+}
+#labs-holder > [id^='id'] > .lab > .distance { grid-area: dist; justify-self: start; }
+#labs-holder > [id^='id'] > .lab > .bearing { grid-area: dist; justify-self: end; margin-right: 0; }
+#labs-holder > [id^='id'] > .lab > .compass,
+#labs-holder > [id^='id'] > .lab .compass {
+    position: static;
+    width: 2.7rem;
+    height: 2.7rem;
+    margin: 0;
+}
+#labs-holder > [id^='id'] > .lab .title { padding-left: 0; }
+#labs-holder > [id^='id'] > .lab .adventure {
+    display: block;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+}
+
+/* Expanded card: simple block layout */
+#labs-holder > [id^='id'] > input.details:checked ~ .lab {
+    display: block;
+    padding: 0.6rem;
+}
+#labs-holder > [id^='id'] > input.details:checked ~ .lab > .image { width: 100%; height: auto; max-height: 16rem; }
+#labs-holder > [id^='id'] > input.details:checked ~ .lab > .image img { max-height: 16rem; object-fit: contain; background-color: #f4f7f8; }
+#labs-holder > [id^='id'] > input.details:checked ~ .lab .title { padding-left: 0; margin-top: 0.4rem; }
+#labs-holder > [id^='id'] > input.details:checked ~ .lab > .distance,
+#labs-holder > [id^='id'] > input.details:checked ~ .lab > .bearing {
+    position: static;
+    float: right;
+    display: inline-block;
+    width: auto;
+    margin-left: 0.6rem;
+}
+#labs-holder > [id^='id'] > input.details:checked ~ .lab .compass {
+    position: absolute;
+    right: 0.6rem;
+    bottom: 0.6rem;
+}
+
+/* Answering is always possible in the helper. The official app checks the location itself. */
+[data-distance] .answer input,
+[data-distance] .answer select {
+    pointer-events: auto;
+    color: var(--alh-text);
+    background: var(--alh-card);
+}
+[data-distance] .answer input,
+[data-distance] .answer select,
+[data-distance] .answer .alh-choice,
+[data-distance] .answer .log-button,
+[data-distance]:not([data-distance="0"]) .lab:not(.border-blue):not(.border-red) .answer .alh-choice,
+[data-distance]:not([data-distance="0"]) .lab:not(.border-blue):not(.border-red) .answer .log-button {
+    opacity: 1;
+    pointer-events: auto;
+}
+[data-distance] .answer button.log-button { color: #ffffff !important; }
+.alh-far-hint,
+[data-distance]:not([data-distance="0"]) .lab:not(.border-blue):not(.border-red) .alh-far-hint { display: none; }
+
+/* Button colours win over the original button styles and the loading state */
+button.alh-btn-check, .wait button.alh-btn-check { background-color: var(--alh-accent) !important; color: #ffffff !important; border-color: var(--alh-accent) !important; }
+button.alh-btn-open, .wait button.alh-btn-open { background-color: var(--alh-card) !important; color: var(--alh-accent) !important; border-color: var(--alh-accent) !important; }
+button.alh-choice, .wait button.alh-choice { background-color: var(--alh-card) !important; color: var(--alh-text) !important; }
+button.alh-choice.selected, .wait button.alh-choice.selected { background-color: var(--alh-accent-soft) !important; border-color: var(--alh-accent) !important; }
+.wait .alh-answer-input { background-color: var(--alh-card) !important; }
+
+
+/* Final layout fixes */
+header {
+    padding-top: calc(0.3rem + env(safe-area-inset-top));
+}
+header h1 {
+    line-height: 1.8rem;
+}
+header h1, header > .symbol {
+    margin-top: 0;
+}
+#labs-holder > [id^='id'] > input.details:checked ~ .lab {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto 3rem;
+    grid-template-areas:
+        "img img img img"
+        "title title title title"
+        "meta meta meta meta"
+        "details details details details"
+        "special dist bearing compass";
+    column-gap: 0.5rem;
+    row-gap: 0;
+    align-items: center;
+    padding: 0.6rem;
+}
+#labs-holder > [id^='id'] > input.details:checked ~ .lab > .details {
+    grid-area: details;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+#labs-holder > [id^='id'] > input.details:checked ~ .lab > a {
+    grid-area: compass;
+    margin-top: 0.5rem;
+    justify-self: end;
+}
+#labs-holder > [id^='id'] > input.details:checked ~ .lab > .distance {
+    grid-area: dist;
+    float: none;
+    margin: 0.5rem 0 0;
+}
+#labs-holder > [id^='id'] > input.details:checked ~ .lab > .bearing {
+    grid-area: bearing;
+    float: none;
+    margin: 0.5rem 0 0;
+}
+#labs-holder > [id^='id'] > input.details:checked ~ .lab > .special {
+    grid-area: special;
+}
+#labs-holder > [id^='id'] > input.details:checked ~ .lab .compass {
+    position: static;
+}
+.alh-progress {
+    padding-right: 0;
+}
+#labs-holder > [id^='id'] > .lab > .image {
+    overflow: hidden;
+}
+
+/* Keep a single rounded outline on answer controls */
+#labs-holder .answer button.alh-btn,
+#labs-holder .answer button.alh-choice {
+    border: 2px solid var(--alh-accent) !important;
+    border-radius: 0.8rem !important;
+    box-shadow: none;
+}
+#labs-holder .answer button.alh-choice {
+    border-color: var(--alh-line) !important;
+}
+#labs-holder .answer button.alh-choice.selected {
+    border-color: var(--alh-accent) !important;
+}
+#labs-holder button:focus-visible {
+    outline: 3px solid #c98a1b;
+    outline-offset: 2px;
+}
+
+#settings input[type="checkbox"]:not(.hidden) {
+    margin-right: 0.5rem;
+    width: 1.25rem;
+    height: 1.25rem;
+    vertical-align: middle;
+}
+#settings div > input[type="checkbox"] + label {
+    vertical-align: middle;
+}
+#page {
+    line-height: 1.5;
+    padding-bottom: 1rem;
+}
+#page h2, #page h3 {
+    line-height: 1.35;
+    margin-bottom: 0.4rem;
+}
+#page .p { margin-bottom: 1rem; }
+
+@media (max-width: 380px) {
+    header h1 { font-size: 1.2rem; }
+}
+
+.lab div.details.alh-load-hidden { display: none !important; }
+#labs-holder > [id^='id'] > input.details:checked ~ .lab > .alh-load-error { grid-area: details; }
+.alh-load-error { display: none; }
+input.details:checked ~ .lab > .alh-load-error { display: block; margin-top: 0.6rem; }
+.alh-load-error p { margin-bottom: 0.6rem; }
+
+/* Dark themes */
+body.dark, body.darkplus {
+    --alh-accent: #8ec5df;
+    --alh-accent-soft: #203b49;
+    --alh-bg: #10202a;
+    --alh-card: #182b36;
+    --alh-text: #edf3f6;
+    --alh-muted: #b8c8d0;
+    --alh-line: #3b5360;
+    --alh-ok: #9be0b8;
+    --alh-ok-bg: #173e2e;
+    --alh-bad: #ffb4ae;
+    --alh-bad-bg: #492623;
+    --alh-warn: #ffdc99;
+    --alh-warn-bg: #443719;
+    color-scheme: dark;
+}
+body.dark main, body.darkplus main { background: var(--alh-bg); }
+body.dark footer, body.darkplus footer { background: #182b36; color: var(--alh-muted); }
+body.dark footer .theme, body.darkplus footer .theme { background-color: var(--alh-muted); }
+body.dark .lab.alh-done, body.darkplus .lab.alh-done { background: #153329; }
+body.dark button.alh-btn-check, body.darkplus button.alh-btn-check,
+body.dark [data-distance] .answer button.log-button,
+body.darkplus [data-distance] .answer button.log-button {
+    background-color: #286582 !important;
+    border-color: #8ec5df !important;
+    color: #ffffff !important;
+}
+body.dark .popup, body.darkplus .popup { color: var(--alh-text); }
+
+/* Readable theme controls and dark theme links */
+footer .theme,
+body.dark footer .theme,
+body.darkplus footer .theme {
+    background-color: var(--alh-muted);
+    width: 1.15rem;
+    height: 1.15rem;
+    margin: 0 0.2rem;
+}
+body.dark .lab .adventure,
+body.darkplus .lab .adventure,
+body.dark .lab .adventure:link,
+body.dark .lab .adventure:visited,
+body.darkplus .lab .adventure:link,
+body.darkplus .lab .adventure:visited {
+    color: var(--alh-accent);
+}
+
+footer label[for^="color-"] {
+    opacity: 0.85;
+}
