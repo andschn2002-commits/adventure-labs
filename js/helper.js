@@ -1,6 +1,7 @@
 // Adventure Labs Helfer: answering, local progress and "open in Adventure Lab".
 // Added on top of Power Walk Adventure by Friends of the Heron (EUPL 1.2).
 import i18n from "./i18n.js";
+import Cache, { distanceMeters } from "./lab-cache.js";
 
 const PROGRESS_KEY = "alh_progress_v1";
 const DETAIL_PREFIX = "alh_detail_";
@@ -32,19 +33,138 @@ const Helper = {
     },
 
     saveDetail(lab) {
-        try {
-            localStorage.setItem(DETAIL_PREFIX + lab.id, JSON.stringify(lab));
-        } catch (err) {
-            console.warn("detail not saved", err);
-        }
+        Cache.saveDetail(lab);
     },
 
     loadDetail(id) {
+        return Cache.getDetail(id);
+    },
+
+    labLookup: null,
+
+    // Checking an answer on the server is only possible at the station.
+    canCheck(id) {
+        let lab = this.labLookup ? this.labLookup(id) : null;
+        if (!lab) lab = Cache.getDetail(id);
+        if (!lab) return false;
+        let latRaw, lngRaw;
         try {
-            const raw = localStorage.getItem(DETAIL_PREFIX + id);
-            return raw ? JSON.parse(raw) : null;
+            latRaw = localStorage.getItem("current_latitude");
+            lngRaw = localStorage.getItem("current_longitude");
         } catch {
-            return null;
+            return false;
+        }
+        if (latRaw === null || lngRaw === null || latRaw === "" || lngRaw === "") return false;
+        const lat = parseFloat(latRaw), lng = parseFloat(lngRaw);
+        const slat = parseFloat(lab.location_latitude), slng = parseFloat(lab.location_longitude);
+        const radius = parseFloat(lab.geofencing_radius);
+        if (![lat, lng, slat, slng, radius].every(Number.isFinite)) return false;
+        return distanceMeters(lat, lng, slat, slng) <= radius;
+    },
+
+    isNote(saved) {
+        return !!(saved && saved.answer && (saved.note || !saved.status || saved.status === "unchecked"));
+    },
+
+    saveLocalAnswer(id, answer, extra = {}) {
+        const far = !this.canCheck(id);
+        const before = this.getStage(id) || {};
+        const hadNote = this.isNote(before);
+        const values = {answer, answer_label: answer ? this.labelFor(id, answer) : "", ...extra};
+        if (far) {
+            values.note = !!answer;
+            // A changed note has not been checked yet.
+            if (before.status && before.status !== "correct" && before.answer !== answer) values.status = null;
+        } else if (before.note && before.answer !== answer) {
+            values.note = false;
+        }
+        try {
+            this.saveStage(id, values);
+        } catch (err) {
+            console.warn("Answer could not be saved", err);
+            this.boxes(id).forEach(box => {
+                this.ensureNoteHint(box);
+                box.querySelector(".alh-note-hint").textContent = "Speichern hat nicht geklappt. Bitte prüfe den Speicherplatz.";
+                box.querySelector(".alh-note-hint").classList.remove("hidden");
+            });
+            return false;
+        }
+        this.updateAnswerState(id);
+        const node = this.stageElement(id);
+        if (node) this.markListNote(id, node);
+        if (hadNote !== this.isNote(this.getStage(id))) {
+            document.dispatchEvent(new CustomEvent("alh-progress"));
+        }
+        return true;
+    },
+
+    ensureNoteHint(box) {
+        let hint = box.querySelector(".alh-note-hint");
+        if (!hint) {
+            hint = document.createElement("div");
+            hint.className = "alh-note-hint hidden";
+            hint.setAttribute("role", "status");
+            const actions = box.querySelector(".alh-actions");
+            if (actions) actions.before(hint);
+            else box.appendChild(hint);
+        }
+        return hint;
+    },
+
+    updateAnswerState(id, node = null) {
+        const boxes = this.boxes(id);
+        const sheetBox = this.sheetBox(id);
+        const saved = this.getStage(id);
+        const near = this.canCheck(id);
+        boxes.forEach(box => {
+            const button = box.querySelector(".log-button");
+            if (button) {
+                button.removeAttribute("data-i18n-key");
+                const label = near ? "Antwort prüfen" : "Notiz speichern";
+                // Keep the translation marker that the original app adds after the text.
+                const first = Array.from(button.childNodes).find(n => n.nodeType === Node.TEXT_NODE);
+                if (first) {
+                    if (first.textContent !== label) first.textContent = label;
+                } else button.prepend(document.createTextNode(label));
+            }
+            const label = box.querySelector(".alh-question-label");
+            if (label) {
+                label.removeAttribute("data-i18n-key");
+                const text = near ? "Deine Antwort" : "Deine Notiz";
+                const first = Array.from(label.childNodes).find(n => n.nodeType === Node.TEXT_NODE);
+                if (first) {
+                    if (first.textContent !== text) first.textContent = text;
+                } else label.prepend(document.createTextNode(text));
+            }
+            const hint = this.ensureNoteHint(box);
+            const show = !near;
+            const text = saved && saved.answer
+                ? "Gespeichert als Notiz. Prüfen geht vor Ort."
+                : "Du bist noch nicht an dieser Station. Du kannst deine Antwort schon als Notiz speichern.";
+            if (hint.textContent !== text) hint.textContent = text;
+            hint.classList.toggle("hidden", !show);
+            box.classList.toggle("alh-note-mode", show);
+        });
+        if (sheetBox) {
+            const n = document.getElementById("id" + id);
+            const wrapper = document.getElementById("alh-sheet-content");
+            if (n && wrapper) wrapper.dataset.distance = n.dataset.distance ?? "";
+        }
+    },
+
+    markListNote(id, node) {
+        const title = node.querySelector(".title");
+        if (!title) return;
+        const has = this.isNote(this.getStage(id));
+        let badge = title.querySelector(".alh-note-badge");
+        if (has && !badge) {
+            badge = document.createElement("span");
+            badge.className = "alh-note-badge";
+            badge.textContent = "✎ Notiz";
+            badge.title = "Notiz gespeichert";
+            title.appendChild(badge);
+        } else if (!has && badge) {
+            badge.remove();
         }
     },
 
@@ -90,15 +210,22 @@ const Helper = {
         return (select && select.value) || (selected ? selected.dataset.value : "");
     },
 
-    getAnswer(id) {
+    getAnswer(id, sourceBox = null) {
+        if (sourceBox) {
+            const value = this.readBox(sourceBox);
+            if (value) return value;
+            const saved = this.getStage(id);
+            if (saved && saved.hasOwnProperty("answer")) return saved.answer || "";
+        }
+        const saved = this.getStage(id);
         // Prefer the map sheet when the answer is being given there.
         const sheetBox = this.sheetBox(id);
         const fromSheet = this.readBox(sheetBox);
         if (fromSheet) return fromSheet;
+        if (saved && saved.hasOwnProperty("answer")) return saved.answer || "";
         const node = this.stageElement(id);
         if (node) return this.readBox(node.querySelector(".answer"));
-        if (sheetBox) return "";
-        return (this.getStage(id) || {}).answer || "";
+        return "";
     },
 
     // Builds big choice buttons from the (hidden) original select.
@@ -148,8 +275,20 @@ const Helper = {
         if (select) select.value = button.dataset.value;
         const input = box.querySelector("input.alh-answer-input");
         if (input && !input.classList.contains("hidden")) input.value = "";
-        this.saveStage(button.dataset.id, { answer: button.dataset.value, answer_label: button.textContent });
+        this.saveLocalAnswer(button.dataset.id, button.dataset.value, {answer_label: button.textContent});
+        this.boxes(button.dataset.id).forEach(b => this.clearStaleResult(button.dataset.id, b));
         this.syncBoxes(button.dataset.id, box);
+    },
+
+    clearStaleResult(id, box) {
+        const saved = this.getStage(id) || {};
+        if (!this.canCheck(id) && saved.status !== "correct") {
+            const res = box.querySelector(".alh-result");
+            if (res) {
+                res.className = "alh-result";
+                res.textContent = "";
+            }
+        }
     },
 
     // Copies the current answer of one box to the other boxes of the same station.
@@ -182,10 +321,14 @@ const Helper = {
                 b.classList.toggle("selected", on);
                 matched ||= on;
             });
-            if (input && saved.answer && !matched && !input.value) input.value = saved.answer;
+            if (input && saved.hasOwnProperty("answer")) {
+                const value = saved.answer && !matched ? saved.answer : "";
+                if (document.activeElement !== input || input.value.trim() !== value) input.value = value;
+            } else if (input && saved.answer && !matched && !input.value) input.value = saved.answer;
             if (saved.status) this.showResult(id, saved.status, true);
         }
         this.markNode(id, node);
+        this.updateAnswerState(id, node);
     },
 
     markNode(id, node = null) {
@@ -201,6 +344,7 @@ const Helper = {
         node.classList.toggle("alh-done", done);
         const lab = node.querySelector(".lab");
         if (lab) lab.classList.toggle("alh-done", done);
+        this.markListNote(id, node);
     },
 
     showResult(id, status, restored = false) {
@@ -247,6 +391,7 @@ const Helper = {
         this.saveStage(id, {
             answer,
             answer_label: label,
+            note: false,
             status,
             adventure_id: lab ? lab.adventure_id : undefined,
             adventure: lab ? lab.adventure : undefined,
@@ -255,6 +400,7 @@ const Helper = {
         });
         this.showResult(id, status);
         this.markNode(id);
+        this.updateAnswerState(id);
         this.updateProgressViews();
         return status;
     },
@@ -264,6 +410,8 @@ const Helper = {
             const b = Array.from(box.querySelectorAll(".alh-choice")).find(x => x.dataset.value === answer);
             if (b) return b.textContent;
         }
+        const saved = this.getStage(id);
+        if (saved && saved.answer === answer && saved.answer_label) return saved.answer_label;
         return answer;
     },
 
@@ -352,8 +500,8 @@ const Helper = {
         }
     },
 
-    async openInAdventureLab(id, lab) {
-        const answer = this.getAnswer(id);
+    async openInAdventureLab(id, lab, sourceBox = null) {
+        const answer = this.getAnswer(id, sourceBox);
         const url = this.labLink(lab);
         // Start copying while this page still has focus, then open synchronously
         // inside the click so popup blockers allow the new window.

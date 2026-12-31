@@ -1032,3 +1032,140 @@ body.dark .alh-map-status, body.darkplus .alh-map-status { background: rgba(24,4
     max-width: 100% !important;
     height: auto !important;
 }
+
+/* ===== Version 1.0.3: Notizen, gespeicherte Daten und breite Bildschirme ===== */
+.alh-note-hint {
+    font-size: 0.98rem;
+    line-height: 1.4;
+    color: var(--alh-muted);
+    background: var(--alh-accent-soft);
+    padding: 0.5rem 0.7rem;
+    margin: 0.45rem 0;
+    border-radius: 0.7rem;
+}
+.alh-note-hint.hidden { display: none; }
+.alh-note-badge {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0 0.45rem;
+    border: 1px solid var(--alh-line);
+    border-radius: 1rem;
+    background: var(--alh-accent-soft);
+    color: var(--alh-accent);
+    font-size: 0.82rem;
+    line-height: 1.5;
+    font-weight: 300;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+.alh-pin .alh-pin-note,
+.alh-pin.open .alh-pin-note {
+    position: absolute;
+    top: -0.65rem;
+    right: -0.7rem;
+    width: 1.45rem;
+    height: 1.45rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: rotate(45deg);
+    border-radius: 50%;
+    background: #fff4dc;
+    color: #6b4800;
+    border: 2px solid #ffffff;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+    font-size: 0.9rem;
+    font-style: normal;
+    line-height: 1;
+}
+.alh-cache-hint {
+    margin: 0.3rem 0.2rem 0.5rem;
+    padding: 0.4rem 0.75rem;
+    border-radius: 0.7rem;
+    background: var(--alh-card);
+    color: var(--alh-muted);
+    border: 1px solid var(--alh-line);
+    font-size: 0.92rem;
+    line-height: 1.35;
+}
+#alh-cache-map {
+    align-self: flex-start;
+    max-width: 100%;
+    margin: 0;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+}
+.alh-cache-hint.hidden { display: none; }
+
+html, body { overflow-x: hidden; }
+main { overscroll-behavior: contain; }
+.alh-sheet { overscroll-behavior: contain; }
+
+@media (min-width: 900px) {
+    :root {
+        --max-width: 1440px;
+        --alh-panel-width: 460px;
+    }
+    body.alh-sheet-open #map {
+        right: var(--alh-panel-width);
+    }
+    #alh-map-tools {
+        right: auto;
+        width: min(620px, calc(100% - 1rem));
+    }
+    .alh-sheet {
+        position: absolute;
+        top: var(--alh-sheet-top, calc(var(--header-height) + env(safe-area-inset-top) + 3.3rem));
+        bottom: var(--footer-height);
+        left: auto;
+        right: 0;
+        width: var(--alh-panel-width);
+        max-width: var(--alh-panel-width);
+        max-height: none;
+        margin: 0;
+        border-radius: 0;
+        border-left: 1px solid var(--alh-line);
+        box-shadow: -4px 0 16px rgba(0,0,0,0.12);
+        padding: 0.8rem 1.2rem 1.4rem;
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+    .alh-sheet-handle { display: none; }
+    #labs-holder:has(> [id^='id']) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+        gap: 0.8rem;
+    }
+    #labs-holder > * { min-width: 0; }
+    #labs-holder > [id^='id']:has(> input.details:checked) {
+        /* Keep the opened station in its place in the grid. */
+    }
+    #settings, #page {
+        max-width: 1000px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+    #labs-holder > [id^='id'] > input.details:checked ~ .lab > label.image {
+        max-height: 12rem;
+    }
+    #labs-holder > [id^='id'] > input.details:checked ~ .lab > label.image img {
+        max-height: 12rem;
+        width: 100%;
+    }
+    .alh-tab, .alh-choice, .alh-pick { cursor: pointer; }
+    #labs-holder .title, #labs-holder label.image { cursor: pointer; }
+}
+
+@media (min-width: 1280px) {
+    #labs-holder:has(> [id^='id']) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    #labs-holder > [id^='id']:has(> input.details:checked) {
+        /* An opened station keeps the width of one column. */
+    }
+}
+
+/* Desktop side panel: keep the two buttons easy to read */
+@media (min-width: 900px) {
+    .alh-sheet .answer .alh-actions button { padding-left: 0.5rem; padding-right: 0.5rem; font-size: 1rem; }
+}

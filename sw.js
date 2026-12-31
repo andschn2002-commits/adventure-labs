@@ -1,10 +1,11 @@
-// Adventure Labs Helfer v1.0.2
+// Adventure Labs Helfer v1.0.3
 import config from "./js/config.js"
 
 const assets = [
     "./app.js",
     "./js/config.js",
     "./js/helper.js",
+    "./js/lab-cache.js",
     "./js/helper-events.js",
     "./js/map-answer.js",
     "./css/helper.css",

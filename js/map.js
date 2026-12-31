@@ -19,6 +19,7 @@ export default class Map {
     static down_timeout = 932;
     static drag_timer = false;
     static drag_timeout = 1053;
+    static area_sequence = 0;
 
     //static labs = {}
 
@@ -222,7 +223,6 @@ export default class Map {
             ]).then(([block_size, hide_logged,]) => {
                 const center = new Location(this.map.getCenter())
                 const bounds = this.map.getBounds();
-                if (Map.area_loading) return;
                 if (
                     (!this.position) ||
                     (Math.abs(+block_size) * 250 < this.position.distance(center)) ||
@@ -238,15 +238,11 @@ export default class Map {
                     this.block_size = Math.min(Math.max(view_km, Math.abs(+block_size) || 15), 60);
                     Map.setStatus("Stationen werden geladen …");
                     Labs
-                        .getReadData({
+                        .getArea({
                             block_size: this.block_size * (hide_logged ? -1 : +1),
                             filters: localStorage.getItem(config.filters_key),
                             latitude: center.latitude,
                             longitude: center.longitude,
-                        })
-                        .then(labs => {
-                            Labs.replaceArea(labs);
-                            Map.reportArea(labs);
                         })
                         .then(res => resolve(res))
                         .catch(err => {
@@ -328,14 +324,21 @@ export default class Map {
         return groups;
     }
 
-    static pinIcon = (group) => {
+    static pinIcon = (group, progress = null) => {
+        if (!progress) {
+            try { progress = JSON.parse(localStorage.getItem("alh_progress_v1")) || {}; } catch { progress = {}; }
+        }
+        const note = group.labs.some(l => {
+            const p = progress[l.id];
+            return !!(p && p.answer && (p.note || !p.status || p.status === "unchecked"));
+        });
         const done = group.labs.every(l => Map.isDone(l.id));
         const n = group.labs.length;
         const label = done ? "✓" : (n > 1 ? String(n) : "");
-        const names = group.labs.map(l => l.adventure + ": " + l.title).join(", ");
+        const names = group.labs.map(l => l.adventure + ": " + l.title).join(", ") + (note ? " (Notiz gespeichert)" : "");
         return L.divIcon({
             className: "alh-pin-wrap",
-            html: `<div class="alh-pin ${done ? "done" : "open"}${n > 1 ? " multi" : ""}" role="button" aria-label="${Map.escapeHtml(names)}"><span>${label}</span></div>`,
+            html: `<div class="alh-pin ${done ? "done" : "open"}${n > 1 ? " multi" : ""}" role="button" aria-label="${Map.escapeHtml(names)}"><span>${label}</span>${note ? '<i class="alh-pin-note" aria-hidden="true">✎</i>' : ""}</div>`,
             iconSize: [44, 54],
             iconAnchor: [22, 52],
         });
@@ -343,6 +346,8 @@ export default class Map {
 
     static addLabs = () => {
         if (!Labs.labs) return;
+        let progress = {};
+        try { progress = JSON.parse(localStorage.getItem("alh_progress_v1")) || {}; } catch {}
         const groups = Map.groupLabs();
         const keys = groups.map(g => g.key);
         this.map.eachLayer(layer => {
@@ -356,13 +361,19 @@ export default class Map {
         });
         groups.forEach(g => {
             const ids = g.labs.map(l => l.id);
+            const icon = Map.pinIcon(g, progress);
             if (existing[g.key]) {
-                existing[g.key].setIcon(Map.pinIcon(g));
+                // Keep the same pin element when nothing changed.
+                if (existing[g.key].options.alh_icon !== icon.options.html) {
+                    existing[g.key].setIcon(icon);
+                    existing[g.key].options.alh_icon = icon.options.html;
+                }
                 existing[g.key].options.lab_ids = ids;
                 return;
             }
             const marker = L.marker([g.lat, g.lng], {
-                icon: Map.pinIcon(g),
+                icon: icon,
+                alh_icon: icon.options.html,
                 lab_id: ids[0],
                 lab_ids: ids,
                 group_key: g.key,
@@ -414,21 +425,20 @@ export default class Map {
             this.block_size = size;
             Map.area_loading = true;
             Map.setStatus("Stationen werden geladen …");
-            Labs.getReadData({
+            const request = ++Map.area_sequence;
+            Labs.getArea({
                 block_size: size * (hide_logged ? -1 : +1),
                 filters: localStorage.getItem(config.filters_key),
                 latitude: center.lat,
                 longitude: center.lng,
             }).then(labs => {
-                Labs.replaceArea(labs);
-                Map.reportArea(labs);
                 resolve(labs);
             }).catch(err => {
                 console.warn("Area search failed", err);
                 Map.setStatus("Die Stationen konnten nicht geladen werden. Bitte prüfe das Internet und versuche es erneut.", true);
                 resolve(null);
             }).finally(() => {
-                Map.area_loading = false;
+                if (request === Map.area_sequence) Map.area_loading = false;
             });
         });
     })

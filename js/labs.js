@@ -5,9 +5,27 @@ import Location from "./location.js";
 import Map from "./map.js";
 import st from "./settings.js";
 import Helper from "./helper.js";
+import Cache, { cleanLab, distanceMeters } from "./lab-cache.js";
+
+const DETAIL_FIELDS = ["description", "question", "choices", "completion_code", "country", "flag", "journal",
+    "median_time_to_complete", "owner", "published_utc", "ratings_average", "ratings_total_count",
+    "description_video_you_tube_id"];
+
+function validate(data) {
+    if (!data || !Array.isArray(data.labs)) throw new Error("Invalid station data");
+    return data;
+}
+
+const SAVED_UPDATING = "Gespeicherte Daten, wird aktualisiert …";
+const SAVED_OFFLINE = "Gespeicherte Daten. Aktualisieren geht gerade nicht.";
+
 
 export default class Labs {
     static labs = null;
+    static viewToken = 0;
+    static localInflight = null;
+    static detailInflight = new globalThis.Map();
+    static viewingMapArea = false;
     static data_theme = {}
 
     static blockSize = () => new Promise(resolve =>
@@ -180,11 +198,52 @@ export default class Labs {
         })
     }
 
+    // Combine fresh list data with details already loaded on this device.
+    static prepare = (data) => {
+        validate(data);
+        const current = new globalThis.Map((this.labs || []).map(l => [l.id, l]));
+        const labs = data.labs.map(raw => {
+            const existing = current.get(raw.id);
+            const detail = Cache.getDetail(raw.id);
+            const merged = {};
+            if (detail) {
+                for (const f of DETAIL_FIELDS) if (detail[f] !== undefined) merged[f] = detail[f];
+            }
+            if (existing && existing.hasOwnProperty("description")) {
+                for (const f of DETAIL_FIELDS) if (existing[f] !== undefined) merged[f] = existing[f];
+            }
+            Object.assign(merged, cleanLab(raw));
+            if (existing) {
+                const source = existing.source && existing.source.length ? existing.source : ["labs"];
+                Object.assign(existing, cleanLab(merged));
+                Labs.extraLabProperties(existing, source[0]);
+                existing.source = source;
+                return existing;
+            }
+            return merged;
+        });
+        return {...data, labs};
+    };
+
     // Area search (map moved, place search): the new area replaces the old stations,
     // except stations that were opened directly by link.
     static replaceArea = (labs) => {
+        labs = this.prepare(labs);
         this.checkLabs(labs, "map");
-        const keep = (this.labs || []).filter(lab => lab.source.includes("id"));
+        const previous = this.labs || [];
+        const keep = previous.filter(lab => lab.source && lab.source.includes("id"));
+        // A station open in the side panel or being edited stays available.
+        previous.forEach(lab => {
+            if (keep.includes(lab) || labs.labs.some(l => l.id === lab.id)) return;
+            const active = document.activeElement;
+            const node = document.getElementById("id" + lab.id);
+            const editing = active && active.classList && active.classList.contains("alh-answer-input") &&
+                active.closest(".answer")?.dataset.stage === lab.id;
+            if (editing && node) keep.push(lab);
+        });
+        keep.forEach(lab => {
+            if (labs.labs.some(l => l.id === lab.id) && !lab.source.includes("map")) lab.source.push("map");
+        });
         this.labs = keep;
         this.addLabs(labs, "map");
         Map.updateLabs();
@@ -192,6 +251,7 @@ export default class Labs {
     }
 
     static updateLabs = (labs, source) => {
+        labs = this.prepare(labs);
         this.checkLabs(labs, source);
         this.removeLabs(labs, source);
         this.addLabs(labs, source);
@@ -211,6 +271,9 @@ export default class Labs {
     }
 
     static refresh = () => new Promise((resolve, reject) => {
+        this.viewToken++;
+        this.viewingMapArea = false;
+        this.localInflight = null;
         const labs = this.labs && this.labs.filter(lab => lab.source.includes("id"));
         this.clear();
         this.labs = labs;
@@ -231,21 +294,7 @@ export default class Labs {
     });
 
     static updateLocalStorage = (id, values = null) => {
-        const labs = JSON.parse(localStorage.getItem(config.fetched_labs));
-        if (null === values) {
-            labs.labs = labs.labs.filter(lab => lab.id !== id);
-            labs.max_labs--;
-        } else {
-            labs.labs
-                .filter(lab => lab.id === id)
-                .forEach(lab => {
-                    Object.keys(values).forEach(key => {
-                        lab[key] = values[key];
-                    });
-                })
-            ;
-        }
-        localStorage.setItem(config.fetched_labs, JSON.stringify(labs))
+        Cache.updateStation(id, values);
     }
 
     static setBorderColor = (elem, color) => {
@@ -315,6 +364,7 @@ export default class Labs {
             holder.appendChild(node);
         }
         Helper.markNode(lab.id, node);
+        Helper.updateAnswerState(lab.id, node);
         return node
     }
 
@@ -365,35 +415,121 @@ export default class Labs {
         return labs_holder;
     }
 
-    static getLabs = () => new Promise((resolve, reject) => {
-        this.blockSize().then(block_size => {
-            Labs
-                .getReadData({
-                    block_size: block_size,
-                    filters: localStorage.getItem(config.filters_key),
-                })
+    // Show saved stations at once, then refresh them from the server.
+    static getLabs = () => {
+        return this.blockSize().then(async block_size => {
+            await Cache.init();
+            const query = {
+                block_size: block_size,
+                filters: localStorage.getItem(config.filters_key),
+                latitude: localStorage.getItem(config.current_latitude) || 52.0880131,
+                longitude: localStorage.getItem(config.current_longitude) || 5.1273913,
+            };
+
+            const running = this.localInflight;
+            if (running && running.token === this.viewToken &&
+                running.scope === JSON.stringify([query.block_size, query.filters]) &&
+                distanceMeters(+running.query.latitude, +running.query.longitude, +query.latitude, +query.longitude) < 500) {
+                return running.promise;
+            }
+
+            const token = ++this.viewToken;
+            this.viewingMapArea = false;
+            const cached = Cache.find(query);
+            if (cached) {
+                Cache.markShown(query);
+                this.applyLocal(cached);
+                Cache.hint(SAVED_UPDATING);
+            }
+            const promise = this.getReadData({...query})
                 .then(labs => {
-                    localStorage.setItem(config.fetched_labs, JSON.stringify(labs));
-                    this.updateLabs(labs, "labs")
-                    return resolve(labs);
+                    validate(labs);
+                    if (token !== this.viewToken) {
+                        Cache.saveArea({...query}, labs, "labs", false);
+                        return labs;
+                    }
+                    Cache.saveArea(query, labs, "labs");
+                    this.applyLocal(labs);
+                    Cache.hint("");
+                    return labs;
                 })
                 .catch(err => {
-                    // Offline or server error: keep showing the labs saved on this device
-                    try {
-                        const saved = JSON.parse(localStorage.getItem(config.fetched_labs));
-                        if (saved && Array.isArray(saved.labs) && saved.labs.length) {
-                            this.updateLabs(saved, "labs");
-                            return resolve(saved);
+                    const saved = Cache.find(query) || cached;
+                    if (saved) {
+                        if (token === this.viewToken) {
+                            if (!cached) this.applyLocal(saved);
+                            Cache.hint(SAVED_OFFLINE);
                         }
-                    } catch (e) {
-                        console.warn(e);
+                        return saved;
                     }
-                    return reject(err);
+                    throw err;
                 })
-            ;
-        })
-    });
+                .finally(() => {
+                    if (this.localInflight && this.localInflight.promise === promise) this.localInflight = null;
+                });
+            this.localInflight = {promise, token, query, scope: JSON.stringify([query.block_size, query.filters])};
+            return promise;
+        });
+    };
 
+    static applyLocal = (labs) => {
+        // A new position should replace the stations of an area chosen earlier on the map.
+        if (this.labs) {
+            const ids = new Set(labs.labs.map(l => l.id));
+            this.labs = this.labs.filter(lab => {
+                if (!lab.source) return true;
+                lab.source = lab.source.filter(src => src !== "map");
+                return lab.source.length || ids.has(lab.id);
+            });
+        }
+        this.updateLabs(labs, "labs");
+    };
+
+    static getArea = async (query) => {
+        await Cache.init();
+        const token = ++this.viewToken;
+        this.viewingMapArea = true;
+        const cached = Cache.find(query);
+        if (cached) {
+            Cache.markShown(query);
+            this.replaceArea(cached);
+            Map.reportArea(cached);
+            Cache.hint(SAVED_UPDATING);
+        } else {
+            Cache.hint("");
+        }
+        try {
+            const labs = validate(await this.getReadData({...query}));
+            Cache.saveArea(query, labs, "map", token === this.viewToken);
+            if (token !== this.viewToken) return labs;
+            this.replaceArea(labs);
+            Map.reportArea(labs);
+            Cache.hint("");
+            return labs;
+        } catch (err) {
+            if (token !== this.viewToken) return cached || null;
+            if (cached) {
+                Cache.hint(SAVED_OFFLINE);
+                Map.reportArea(cached);
+                return cached;
+            }
+            throw err;
+        }
+    };
+
+    static restoreStart = async () => {
+        await Cache.init();
+        const lat = localStorage.getItem(config.current_latitude);
+        const lng = localStorage.getItem(config.current_longitude);
+        const block_size = await this.blockSize();
+        let entry = null;
+        if (lat && lng) entry = Cache.findLocal({latitude: lat, longitude: lng, block_size});
+        if (!entry) entry = Cache.latest();
+        if (!entry) return false;
+        this.applyLocal(entry.data);
+        Cache.hint(SAVED_UPDATING);
+        return true;
+    };
 
     static getReadData = (data) => Labs.getData(data).catch(err => {
         if (navigator.onLine && err instanceof TypeError) {
@@ -402,58 +538,72 @@ export default class Labs {
         throw err;
     });
 
-    static getDetail = (id) => new Promise((resolve, reject) => {
-        const labs = null !== this.labs ? this.labs.filter(lab => id === lab.id) : [];
-        if (labs.length && labs[0].hasOwnProperty("description")) {
-            resolve(labs[0])
+    static combineDetail = (id, detail) => {
+        const existing = (this.labs || []).find(lab => id === lab.id);
+        const clean = cleanLab(detail);
+        if (existing) {
+            Object.assign(existing, clean);
+            if (!existing.position || typeof existing.position.distance !== "function") {
+                const source = existing.source || ["id"];
+                Labs.extraLabProperties(existing, source[0] || "id");
+                existing.source = source;
+            }
+            return existing;
         }
-        Labs.getData({id: id})
-            .catch(err => {
-                // Retry a temporary network failure once. Only station details are loaded here.
-                if (navigator.onLine && err instanceof TypeError) {
-                    return new Promise(r => setTimeout(r, 800)).then(() => Labs.getData({id: id}));
-                }
-                throw err;
-            })
-            .then(lab => {
-                if (labs.length) {
-                    lab = {...labs[0], ...lab};
-                }
-                if (!lab.hasOwnProperty("position")) {
-                    Labs.extraLabProperties(lab, "id");
-                }
-                if (!labs.length) {
-                    if (null === this.labs) {
-                        this.labs = [lab]
-                    } else {
-                        this.labs.push(lab)
-                    }
-                }
-                if (lab && lab.hasOwnProperty("description")) {
-                    Helper.saveDetail(lab);
-                }
-                return resolve(lab)
-            })
-            .catch(err => {
-                // Offline: use the details saved earlier on this device
-                const saved = Helper.loadDetail(id);
-                if (saved) {
-                    let lab = labs.length ? {...labs[0], ...saved} : saved;
-                    if (!lab.hasOwnProperty("position")) {
-                        Labs.extraLabProperties(lab, "id");
-                    }
-                    if (!labs.length) {
-                        if (null === this.labs) {
-                            this.labs = [lab]
-                        } else {
-                            this.labs.push(lab)
+        Labs.extraLabProperties(clean, "id");
+        if (null === this.labs) this.labs = [clean];
+        else this.labs.push(clean);
+        return clean;
+    };
+
+    static getDetail = (id) => new Promise((resolve, reject) => {
+        Cache.init().then(() => {
+            const existing = (this.labs || []).find(lab => id === lab.id);
+            const saved = Cache.getDetail(id);
+            let cached = null;
+            if (saved && saved.hasOwnProperty("description")) {
+                const detail = {};
+                for (const f of DETAIL_FIELDS) if (saved[f] !== undefined) detail[f] = saved[f];
+                cached = existing ? this.combineDetail(id, detail) : this.combineDetail(id, saved);
+            } else if (existing && existing.hasOwnProperty("description")) {
+                cached = existing;
+            }
+            if (cached) resolve(cached);
+
+            let request = this.detailInflight.get(id);
+            if (!request) {
+                request = Labs.getData({id: id})
+                    .catch(err => {
+                        // Retry a temporary network failure once. Only station details are loaded here.
+                        if (navigator.onLine && err instanceof TypeError) {
+                            return new Promise(r => setTimeout(r, 800)).then(() => Labs.getData({id: id}));
                         }
-                    }
-                    return resolve(lab);
-                }
-                return reject(err);
-            })
-    })
+                        throw err;
+                    })
+                    .then(lab => {
+                        if (!lab || typeof lab !== "object" || !lab.hasOwnProperty("description")) {
+                            throw new Error("Invalid station details");
+                        }
+                        const before = Cache.getDetail(id);
+                        const combined = this.combineDetail(id, lab);
+                        Cache.saveDetail(combined);
+                        const changed = !before || DETAIL_FIELDS.some(f => String(before[f] ?? "") !== String(combined[f] ?? ""));
+                        if (cached && changed) {
+                            document.dispatchEvent(new CustomEvent("alh-detail-updated", {detail: {id: id}}));
+                        }
+                        return combined;
+                    })
+                    .finally(() => this.detailInflight.delete(id));
+                this.detailInflight.set(id, request);
+            }
+            request.then(lab => resolve(lab)).catch(err => {
+                const fallback = Cache.getDetail(id);
+                if (fallback) return resolve(this.combineDetail(id, fallback));
+                if (cached) return resolve(cached);
+                reject(err);
+            });
+        }).catch(reject);
+    });
 
     static showDetail = (lab) => {
         const elem = document.getElementById("id"+ lab.id);
@@ -489,6 +639,10 @@ export default class Labs {
         const input = elem.querySelector(".answer").querySelector("input");
 
         if (lab.choices) {
+            if (elem.dataset.choices !== undefined) {
+                select.innerHTML = '<option value="">' + (i18n.translations["labs-select"] || "Wählen:") + '</option>';
+            }
+            elem.dataset.choices = "1";
             let option;
             if (["blue", "red"].includes(lab.color)) {
                 select.innerHTML = '';
@@ -522,7 +676,15 @@ export default class Labs {
         } else {
             select && select.classList.add("hidden");
         }
-        input && (input.value = lab.completion_code);
+        const savedAnswer = Helper.getStage(lab.id);
+        if (input) {
+            if (savedAnswer && savedAnswer.hasOwnProperty("answer")) {
+                const isChoice = !!lab.choices && lab.choices.split("\n").some(x => Helper.normaliseChoice(x) === savedAnswer.answer);
+                input.value = isChoice ? "" : (savedAnswer.answer || "");
+            } else {
+                input.value = lab.completion_code || "";
+            }
+        }
 
         elem.getElementsByClassName("details")[1].classList.remove("blur", "alh-load-hidden", "alh-unloaded", "alh-loading");
         elem.querySelectorAll(".alh-load-error").forEach(e => e.remove());
@@ -589,6 +751,11 @@ export default class Labs {
     }
 
     static logLab = (id, code) => new Promise((resolve, reject) => {
+        // Never send an answer when the user is not at the station.
+        if (!Helper.canCheck(id)) {
+            reject(new Error("Far away"));
+            return;
+        }
         Labs
             .getData({id: id, code: code})
             .then(x => resolve({ ...x, ...{"id": id}}))
@@ -596,3 +763,25 @@ export default class Labs {
     })
 }
 
+
+Helper.labLookup = id => (Labs.labs || []).find(lab => lab.id === id) || null;
+
+document.addEventListener("alh-detail-updated", e => {
+    const id = e.detail && e.detail.id;
+    const lab = (Labs.labs || []).find(l => l.id === id);
+    const node = document.getElementById("id" + id);
+    if (!lab || !node) return;
+    const details = node.querySelector("div.details");
+    if (!details || details.classList.contains("blur")) return;
+    // Do not rebuild the answer field while the user is typing.
+    const active = document.activeElement;
+    if (active && node.contains(active) && active.matches("input.alh-answer-input")) return;
+    Labs.showDetail(lab);
+});
+
+document.addEventListener("i18n-translate", () => {
+    setTimeout(() => {
+        new Set(Array.from(document.querySelectorAll(".answer")).map(b => b.dataset.stage))
+            .forEach(id => { if (id) Helper.updateAnswerState(id); });
+    }, 0);
+});

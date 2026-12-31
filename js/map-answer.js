@@ -46,7 +46,8 @@ function renderPicker() {
             const done = isDone(id);
             return '<button type="button" class="alh-pick' + (id === currentId ? " active" : "") + (done ? " done" : "") + '" data-pick="' + esc(id) + '">' +
                 '<span class="alh-pick-state">' + (done ? "✓" : esc(lab._nr || "")) + '</span>' +
-                '<span class="alh-pick-text"><b>' + esc(lab.adventure || "Adventure Lab") + '</b><br>' + esc(lab.title || "Station") + '</span>' +
+                '<span class="alh-pick-text"><b>' + esc(lab.adventure || "Adventure Lab") + '</b><br>' + esc(lab.title || "Station") +
+                (Helper.isNote(Helper.getStage(id)) ? ' <span class="alh-note-badge">✎ Notiz</span>' : "") + '</span>' +
                 '</button>';
         }).join("");
 }
@@ -89,7 +90,7 @@ function renderStation(lab) {
         '<button type="button" data-id="' + esc(lab.id) + '" class="alh-open-button alh-btn alh-btn-open">In Adventure Lab öffnen</button>' +
         '</div>' +
         '<div class="alh-result" role="status" aria-live="polite"></div>' +
-        '<div class="alh-far-hint">Du bist noch zu weit weg. Gehe näher an diese Station, dann kannst du antworten.</div>' +
+        '<div class="alh-far-hint"></div>' +
         '</div>' +
         '<div class="alh-progress" data-adventure="' + esc(lab.adventure_id || "") + '"></div>' +
         '</div>' +
@@ -114,6 +115,7 @@ function renderStation(lab) {
     }
     Helper.renderChoicesIn(lab, c.querySelector(".answer"));
     if (saved && saved.status) Helper.showResult(lab.id, saved.status, true);
+    Helper.updateAnswerState(lab.id);
     Helper.updateProgressViews();
 }
 
@@ -130,6 +132,7 @@ function openSheet(ids) {
     currentGroup = ids;
     sheet().classList.remove("hidden");
     document.body.classList.add("alh-sheet-open");
+    resizeMapForPanel();
     const firstOpen = ids.find(id => !isDone(id)) || ids[0];
     showStation(ids.length > 1 && currentId && ids.includes(currentId) ? currentId : firstOpen);
 }
@@ -158,9 +161,35 @@ function showStation(id) {
         });
 }
 
+function resizeMapForPanel() {
+    // Desktop: the station panel sits beside the map.
+    if (!window.matchMedia("(min-width: 900px)").matches || !Map.map) return;
+    window.setTimeout(() => {
+        Map.map.invalidateSize({pan: false});
+    }, 0);
+}
+
+document.addEventListener("alh-detail-updated", e => {
+    const id = e.detail && e.detail.id;
+    if (!id || id !== currentId || sheet().classList.contains("hidden")) return;
+    const content = document.getElementById("alh-sheet-content");
+    if (!content.querySelector(".answer")) return;
+    const lab = labById(id);
+    if (!lab) return;
+    const active = document.activeElement;
+    if (active && content.contains(active) && active.matches("input")) {
+        content.querySelector(".challenge").innerHTML = lab.question || "";
+        return;
+    }
+    const scroll = sheet().scrollTop;
+    renderStation(lab);
+    sheet().scrollTop = scroll;
+});
+
 function closeSheet() {
     sheet().classList.add("hidden");
     document.body.classList.remove("alh-sheet-open");
+    resizeMapForPanel();
     currentId = null;
     loadToken++;
 }
@@ -294,3 +323,26 @@ try {
 }
 
 export { openSheet, closeSheet };
+
+window.addEventListener("resize", resizeMapForPanel);
+window.addEventListener("resize", () => {
+    if (Map.map) Map.map.invalidateSize({pan: false});
+});
+
+function placeDesktopPanel() {
+    const main = document.querySelector("main");
+    const panel = document.getElementById("alh-sheet");
+    if (!main || !panel || !window.matchMedia("(min-width: 900px)").matches) {
+        if (panel) {
+            panel.style.removeProperty("right");
+            panel.style.removeProperty("--alh-sheet-top");
+        }
+        return;
+    }
+    const rect = main.getBoundingClientRect();
+    panel.style.setProperty("--alh-sheet-top", rect.top + "px");
+    panel.style.right = Math.max(0, window.innerWidth - rect.right) + "px";
+}
+new MutationObserver(placeDesktopPanel).observe(document.body, {attributes: true, attributeFilter: ["class"]});
+window.addEventListener("resize", placeDesktopPanel);
+window.addEventListener("load", placeDesktopPanel);

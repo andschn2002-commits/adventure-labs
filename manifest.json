@@ -101,5 +101,6 @@
             "src": "images/screenshots/settings.png",
             "type": "image/png"
         }
-    ]
+    ],
+    "scope": "./"
 }

@@ -8,6 +8,9 @@ import QrCode from "./js/qr-code.js";
 import st from "./js/settings.js";
 import pp from "./js/paypal.js";
 import Helper from "./js/helper.js";
+import Cache from "./js/lab-cache.js";
+
+Cache.init();
 
 console.log(config.name, config.version);
 
@@ -322,12 +325,17 @@ const showMessage = () => {
     ;
 }
 
-const logLab = (id) => {
-    const elem = document
-        .getElementById("id"+id)
-        .getElementsByClassName("lab")[0];
+const logLab = (id, sourceBox = null) => {
+    const submittedAnswer = Helper.getAnswer(id, sourceBox);
+    if (!Helper.canCheck(id)) {
+        Helper.saveLocalAnswer(id, submittedAnswer);
+        Helper.updateAnswerState(id);
+        return;
+    }
+    const stage = document.getElementById("id"+id);
+    if (!stage) return;
+    const elem = stage.getElementsByClassName("lab")[0];
     elem.parentNode.classList.add("wait");
-    const submittedAnswer = Helper.getAnswer(id);
 
     Labs.
         logLab(
@@ -854,7 +862,7 @@ const main = () => {
             ]),
             du.loadUrlToElem("labs", "./html/labs.html"),
             du.loadUrlToElem("map", "./html/map.html")
-        ]).then((result) => {
+         ]).then(async (result) => {
             if (du.isOverflow("h1")) {
                 du.fitFont("h1", 0.95, 1);
             }
@@ -862,22 +870,32 @@ const main = () => {
             window.data_url = result[0] || config.data_url;
 
             Map.init();
+            let startup = false;
+            try {
+                // Keep the user's last actual position when it is known.
+                const storedCurrent = localStorage.getItem(config.current_latitude) &&
+                    localStorage.getItem(config.current_longitude);
+                if (!storedCurrent &&
+                    localStorage.getItem(config.fetched_latitude) &&
+                    localStorage.getItem(config.fetched_longitude)) {
+                    ["latitude", "longitude", "timestamp"].forEach(key => {
+                        const value = localStorage.getItem(config["fetched_"+key]);
+                        if (value !== null) localStorage.setItem(config["current_"+key], value);
+                    });
+                }
+                startup = await Labs.restoreStart();
+            } catch (err) {
+                console.warn("Saved stations could not be restored", err);
+            }
             watchLocation();
             showMessage();
 
-            const labs =
-                localStorage.getItem(config.fetched_latitude) &&
-                localStorage.getItem(config.fetched_longitude) &&
-                localStorage.getItem(config.fetched_labs);
-            if (labs) {
-                ["latitude", "longitude", "timestamp"].forEach(key => {
-                    localStorage.setItem(
-                        config["current_"+key],
-                        localStorage.getItem(config["fetched_"+key])
-                    );
-                })
-                Labs.updateLabs(JSON.parse(labs), "labs");
-                //Labs.showLabs();
+            const hasCurrent = localStorage.getItem(config.current_latitude) &&
+                localStorage.getItem(config.current_longitude);
+            if (startup || hasCurrent) {
+                Labs.getLabs()
+                    .then(() => Labs.showLabs())
+                    .catch(err => console.warn("Stations could not be loaded", err));
             } else {
                 // Heron Island S23.44240 E151.91500
                 localStorage.setItem(config.fetched_latitude, config.start_latitude.toString());
@@ -1083,8 +1101,9 @@ document.addEventListener("click", (e) => {
             return updateAdventure(target.id);
         }
         if (target.classList.contains("log-button")) {
-            if (Helper.getAnswer(target.dataset.id)) {
-                return logLab(target.dataset.id);
+            const sourceBox = target.closest(".answer");
+            if (Helper.getAnswer(target.dataset.id, sourceBox)) {
+                return logLab(target.dataset.id, sourceBox);
             }
             Helper.showResult(target.dataset.id, "empty");
             return;
@@ -1097,7 +1116,7 @@ document.addEventListener("click", (e) => {
         if (openButton) {
             const oid = openButton.dataset.id;
             const olab = (Labs.labs || []).find(l => l.id === oid) || Helper.loadDetail(oid);
-            Helper.openInAdventureLab(oid, olab);
+            Helper.openInAdventureLab(oid, olab, openButton.closest(".answer"));
             return;
         } 
         switch(target.id) {
