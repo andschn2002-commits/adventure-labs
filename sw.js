@@ -1,3 +1,4 @@
+// Adventure Labs Helfer v1.0.2
 import config from "./js/config.js"
 
 const assets = [
@@ -5,6 +6,7 @@ const assets = [
     "./js/config.js",
     "./js/helper.js",
     "./js/helper-events.js",
+    "./js/map-answer.js",
     "./css/helper.css",
     "./vendor/leaflet/leaflet.js",
     "./vendor/leaflet/leaflet.css",
@@ -78,9 +80,10 @@ self.addEventListener("install", e => {
             });
     });
     return e.waitUntil(
-        caches.open(config.cache_name).then((cache) => {
-            cache.addAll(assets).catch(err => console.log(err));
-        })
+        caches.open(config.cache_name).then((cache) =>
+            // Load fresh copies from the network, not from the browser HTTP cache.
+            cache.addAll(assets.map(url => new Request(url, {cache: "reload"}))).catch(err => console.log(err))
+        ).then(() => self.skipWaiting())
     );
 });
 

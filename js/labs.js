@@ -12,7 +12,7 @@ export default class Labs {
 
     static blockSize = () => new Promise(resolve =>
         Promise.all([
-            st.getSetting("block-size", "5"),
+            st.getSetting("block-size", "15"),
             st.getSetting("hide-logged", ""),
         ]).then(([block_size, hide_logged]) =>
             resolve(Math.max(block_size, 0.001) * (hide_logged ? -1 : +1))
@@ -178,6 +178,17 @@ export default class Labs {
                 this.labs.push(lab);
             }
         })
+    }
+
+    // Area search (map moved, place search): the new area replaces the old stations,
+    // except stations that were opened directly by link.
+    static replaceArea = (labs) => {
+        this.checkLabs(labs, "map");
+        const keep = (this.labs || []).filter(lab => lab.source.includes("id"));
+        this.labs = keep;
+        this.addLabs(labs, "map");
+        Map.updateLabs();
+        this.showLabs();
     }
 
     static updateLabs = (labs, source) => {
@@ -513,7 +524,7 @@ export default class Labs {
         }
         input && (input.value = lab.completion_code);
 
-        elem.getElementsByClassName("details")[1].classList.remove("blur", "alh-load-hidden");
+        elem.getElementsByClassName("details")[1].classList.remove("blur", "alh-load-hidden", "alh-unloaded", "alh-loading");
         elem.querySelectorAll(".alh-load-error").forEach(e => e.remove());
         Helper.renderChoices(lab, elem);
     }
@@ -528,7 +539,7 @@ export default class Labs {
         box.className = "alh-load-error alh-result offline";
         box.setAttribute("role", "status");
         const text = document.createElement("p");
-        text.textContent = "Die Station konnte nicht geladen werden. Bitte prüfe deine Internetverbindung.";
+        text.textContent = "Die Station konnte nicht geladen werden. Bitte prüfe deine Internetverbindung und versuche es erneut.";
         const button = document.createElement("button");
         button.type = "button";
         button.className = "alh-btn alh-btn-open";

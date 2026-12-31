@@ -11,6 +11,13 @@ document.addEventListener("input", (e) => {
         box.querySelectorAll(".alh-choice.selected").forEach(b => b.classList.remove("selected"));
     }
     Helper.saveStage(id, { answer: input.value.trim() });
+    // Keep the list and the map sheet in sync.
+    Helper.boxes(id).forEach(box => {
+        if (box === input.closest(".answer")) return;
+        const other = box.querySelector("input.alh-answer-input");
+        if (other) other.value = input.value;
+        if (input.value.trim()) box.querySelectorAll(".alh-choice.selected").forEach(b => b.classList.remove("selected"));
+    });
 });
 
 document.addEventListener("keydown", (e) => {

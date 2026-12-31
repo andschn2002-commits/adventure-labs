@@ -52,6 +52,19 @@ const Helper = {
         return document.getElementById("id" + id);
     },
 
+    // The answer box on the map sheet, if it currently shows this station.
+    sheetBox(id) {
+        const sheet = document.getElementById("alh-sheet");
+        if (!sheet || sheet.classList.contains("hidden")) return null;
+        const box = sheet.querySelector(".answer");
+        return box && box.dataset.stage === id ? box : null;
+    },
+
+    // All answer boxes (list and map sheet) for one station.
+    boxes(id) {
+        return Array.from(document.querySelectorAll(".answer")).filter(b => b.dataset.stage === id);
+    },
+
     // Same normalisation the original app uses for multiple choice values.
     normaliseChoice(text) {
         return text
@@ -65,10 +78,8 @@ const Helper = {
             .replace("\u201D", '"');
     },
 
-    getAnswer(id) {
-        const node = this.stageElement(id);
-        if (!node) return "";
-        const box = node.querySelector(".answer");
+    readBox(box) {
+        if (!box) return "";
         const selected = box.querySelector(".alh-choice.selected");
         const input = box.querySelector("input.alh-answer-input");
         if (selected && (!input || input.classList.contains("hidden") || !input.value.trim())) {
@@ -79,9 +90,26 @@ const Helper = {
         return (select && select.value) || (selected ? selected.dataset.value : "");
     },
 
+    getAnswer(id) {
+        // Prefer the map sheet when the answer is being given there.
+        const sheetBox = this.sheetBox(id);
+        const fromSheet = this.readBox(sheetBox);
+        if (fromSheet) return fromSheet;
+        const node = this.stageElement(id);
+        if (node) return this.readBox(node.querySelector(".answer"));
+        if (sheetBox) return "";
+        return (this.getStage(id) || {}).answer || "";
+    },
+
     // Builds big choice buttons from the (hidden) original select.
     renderChoices(lab, node) {
-        const box = node.querySelector(".answer");
+        this.renderChoicesIn(lab, node.querySelector(".answer"));
+        const sheetBox = this.sheetBox(lab.id);
+        if (sheetBox) this.renderChoicesIn(lab, sheetBox);
+    },
+
+    renderChoicesIn(lab, box) {
+        if (!box) return;
         const select = box.querySelector("select");
         const input = box.querySelector("input.alh-answer-input");
         const holder = box.querySelector(".alh-choices");
@@ -108,7 +136,7 @@ const Helper = {
             }
         }
         select.classList.add("hidden");
-        this.restoreStage(lab.id, node);
+        this.restoreStage(lab.id, box);
         this.updateProgressViews();
     },
 
@@ -121,6 +149,23 @@ const Helper = {
         const input = box.querySelector("input.alh-answer-input");
         if (input && !input.classList.contains("hidden")) input.value = "";
         this.saveStage(button.dataset.id, { answer: button.dataset.value, answer_label: button.textContent });
+        this.syncBoxes(button.dataset.id, box);
+    },
+
+    // Copies the current answer of one box to the other boxes of the same station.
+    syncBoxes(id, source) {
+        const saved = this.getStage(id) || {};
+        this.boxes(id).forEach(box => {
+            if (box === source) return;
+            box.querySelectorAll(".alh-choice").forEach(b => b.classList.toggle("selected", b.dataset.value === saved.answer));
+            const input = box.querySelector("input.alh-answer-input");
+            if (input) {
+                const matched = Array.from(box.querySelectorAll(".alh-choice")).some(b => b.dataset.value === saved.answer);
+                input.value = saved.answer && !matched ? saved.answer : "";
+            }
+            const select = box.querySelector("select");
+            if (select && saved.answer) select.value = saved.answer;
+        });
     },
 
     restoreStage(id, node = null) {
@@ -145,6 +190,11 @@ const Helper = {
 
     markNode(id, node = null) {
         node = node || this.stageElement(id);
+        const sheetBox = this.sheetBox(id);
+        if (sheetBox) {
+            const sv = this.getStage(id);
+            sheetBox.closest(".alh-sheet").classList.toggle("alh-done", !!(sv && sv.status === "correct"));
+        }
         if (!node) return;
         const saved = this.getStage(id);
         const done = !!(saved && saved.status === "correct");
@@ -154,9 +204,10 @@ const Helper = {
     },
 
     showResult(id, status, restored = false) {
-        const node = this.stageElement(id);
-        if (!node) return;
-        const res = node.querySelector(".alh-result");
+        this.boxes(id).forEach(box => this.showResultIn(box.querySelector(".alh-result"), id, status, restored));
+    },
+
+    showResultIn(res, id, status, restored = false) {
         if (!res) return;
         res.className = "alh-result " + status;
         const saved = this.getStage(id) || {};
@@ -209,10 +260,11 @@ const Helper = {
     },
 
     labelFor(id, answer) {
-        const node = this.stageElement(id);
-        if (!node) return answer;
-        const b = Array.from(node.querySelectorAll(".alh-choice")).find(x => x.dataset.value === answer);
-        return b ? b.textContent : answer;
+        for (const box of this.boxes(id)) {
+            const b = Array.from(box.querySelectorAll(".alh-choice")).find(x => x.dataset.value === answer);
+            if (b) return b.textContent;
+        }
+        return answer;
     },
 
     recordOffline(id, answer, lab) {
@@ -252,6 +304,7 @@ const Helper = {
                 p.appendChild(bar);
             });
         });
+        document.dispatchEvent(new CustomEvent("alh-progress"));
         const summary = document.getElementById("alh-summary");
         if (summary && nodes.length) {
             const done = nodes.filter(n => progress[n.id.slice(2)] && progress[n.id.slice(2)].status === "correct").length;
@@ -310,9 +363,9 @@ const Helper = {
         if (answer) {
             this.saveStage(id, { answer, answer_label: this.labelFor(id, answer), adventure_id: lab ? lab.adventure_id : undefined });
         }
-        const node = this.stageElement(id);
-        const res = node && node.querySelector(".alh-result");
-        if (res) {
+        const results = this.boxes(id).map(b => b.querySelector(".alh-result")).filter(Boolean);
+        let res = results[0] || null;
+        results.forEach(res => {
             res.className = "alh-result copied";
             if (!answer) {
                 res.textContent = t("alh-open-no-answer", "Adventure Lab wird geöffnet. Du hast noch keine Antwort eingegeben.");
@@ -321,17 +374,17 @@ const Helper = {
             } else {
                 res.textContent = t("alh-copy-failed", "Kopieren hat nicht geklappt. Bitte kopiere deine Antwort selbst:") + " " + this.labelFor(id, answer);
             }
-        }
+        });
         if (!win) {
             // Popup blocked: show a normal link the user can tap.
-            if (res) {
+            results.forEach(res => {
                 const a = document.createElement("a");
                 a.href = url;
                 a.target = "_blank";
                 a.rel = "noopener";
                 a.textContent = " " + t("alh-open-link", "Hier tippen zum Öffnen");
                 res.appendChild(a);
-            }
+            });
         }
         return { url, copied, answer };
     },

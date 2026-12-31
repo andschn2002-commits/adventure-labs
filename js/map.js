@@ -86,19 +86,22 @@ export default class Map {
         this.marker = L.marker(
             [0, 0],
             {
-                icon: L.icon({
-                    iconUrl: "images/svg/marker-blue.svg",
-                    shadowUrl: "images/svg/marker-shadow.png",
-                    iconSize: [25, 41],
-                    shadowSize: [41, 41],
-                    iconAnchor: [12, 41],
-                    shadowAnchor: [13, 41],
+                icon: L.divIcon({
+                    className: "alh-me",
+                    html: '<span class="alh-me-dot"></span>',
+                    iconSize: [26, 26],
+                    iconAnchor: [13, 13],
                 }),
+                interactive: false,
+                keyboard: false,
+                zIndexOffset: 1000,
             }
         ).addTo(this.map);
         this.active = L.marker(
             [0.0],
             {
+                interactive: false,
+                keyboard: false,
                 icon: L.icon({
                     iconUrl: "images/svg/marker-orange.svg",
                     shadowUrl: "images/svg/marker-shadow.png",
@@ -219,6 +222,7 @@ export default class Map {
             ]).then(([block_size, hide_logged,]) => {
                 const center = new Location(this.map.getCenter())
                 const bounds = this.map.getBounds();
+                if (Map.area_loading) return;
                 if (
                     (!this.position) ||
                     (Math.abs(+block_size) * 250 < this.position.distance(center)) ||
@@ -230,19 +234,25 @@ export default class Map {
                 ) {
                     this.position = center;
                     this.zoom = this.map.getZoom();
-                    this.block_size = Math.max(this.map.distance(bounds._southWest, bounds._northEast), 1) / 1000;
+                    const view_km = Math.max(this.map.distance(bounds._southWest, bounds._northEast), 1) / 1000;
+                    this.block_size = Math.min(Math.max(view_km, Math.abs(+block_size) || 15), 60);
+                    Map.setStatus("Stationen werden geladen …");
                     Labs
-                        .getData({
+                        .getReadData({
                             block_size: this.block_size * (hide_logged ? -1 : +1),
                             filters: localStorage.getItem(config.filters_key),
                             latitude: center.latitude,
                             longitude: center.longitude,
                         })
-                        .then(labs => Labs.updateLabs(labs, "map"))
+                        .then(labs => {
+                            Labs.replaceArea(labs);
+                            Map.reportArea(labs);
+                        })
                         .then(res => resolve(res))
                         .catch(err => {
                             // Keep existing stations visible if the map area cannot be loaded.
                             console.warn("Map stations could not be loaded", err);
+                            Map.setStatus("Die Stationen konnten nicht geladen werden. Tippe auf „In diesem Gebiet suchen“.", true);
                             this.position = null;
                             resolve(null);
                         })
@@ -266,58 +276,167 @@ export default class Map {
     }
 
     static setCircleColor = (id, color) => {
-        const circle = Map.id2layer(id);
-        if (circle) {
-            circle.setStyle({
-                color: config.color["sky" === color ? "orange" : "orange" === color ? "sky" : color],
-                weight: undefined !== Map.weight[color] ? Map.weight[color] : 1,
-            });
-        }
+        Map.refreshPins();
     }
 
     static removeLabs = () => {
-       const ids = Labs.labs === null ? [] : Labs.labs.map(lab => lab.id);
+       const keys = Labs.labs === null ? [] : Map.groupLabs().map(g => g.key);
        this.map.eachLayer(layer => {
             if (
                 layer.options.hasOwnProperty("lab_id") &&
-                !ids.includes(layer.options.lab_id)
+                !keys.includes(layer.options.group_key)
             ) {
               this.map.removeLayer(layer);
             }
         })
     }
 
-    static addLabs = () => {
-        const template = document.getElementById("map_template");
-        if (!template) {
-            console.error("Map.addLabs: map_template not found");
-            return
+    static isDone = (id) => {
+        try {
+            const p = JSON.parse(localStorage.getItem("alh_progress_v1")) || {};
+            return !!(p[id] && p[id].status === "correct");
+        } catch {
+            return false;
         }
-        const ids = []
-        this.map.eachLayer(layer => {
-            if (layer.options.hasOwnProperty("lab_id")) {
-                ids.push(layer.options.lab_id);
-            }
-        })
+    }
 
-        Labs.labs.forEach(lab => {
-            if (!ids.includes(lab.id)) {
-                new L.circle(
-                    [
-                        lab.location_latitude,
-                        lab.location_longitude,
-                    ], {
-                        radius : lab.geofencing_radius,
-                        opacity: 0.8,
-                        fillOpacity: 0.15,
-                        lab_id: lab.id,
-                    }
-                )
-                    .bindPopup(du.renderTemplate(template.innerHTML, lab))
-                    .addTo(this.map);
-                this.setCircleColor(lab.id, lab.color);
+    static escapeHtml = (text) => String(text ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]))
+
+    // Stations that lie almost on the same spot share one pin with a number.
+    static groupLabs = () => {
+        const groups = [];
+        (Labs.labs || []).forEach(lab => {
+            const lat = +lab.location_latitude;
+            const lng = +lab.location_longitude;
+            const g = groups.find(g => {
+                const dLat = (g.lat - lat) * 111320;
+                const dLng = (g.lng - lng) * 111320 * Math.cos(lat * Math.PI / 180);
+                return Math.sqrt(dLat * dLat + dLng * dLng) < 12;
+            });
+            if (g) {
+                g.labs.push(lab);
+            } else {
+                groups.push({lat, lng, labs: [lab]});
             }
-        })
+        });
+        groups.forEach(g => {
+            g.labs.sort((a, b) => (a.adventure || "").localeCompare(b.adventure || "") || (+a._nr - +b._nr));
+            g.key = g.labs.map(l => l.id).sort().join("_");
+        });
+        return groups;
+    }
+
+    static pinIcon = (group) => {
+        const done = group.labs.every(l => Map.isDone(l.id));
+        const n = group.labs.length;
+        const label = done ? "✓" : (n > 1 ? String(n) : "");
+        const names = group.labs.map(l => l.adventure + ": " + l.title).join(", ");
+        return L.divIcon({
+            className: "alh-pin-wrap",
+            html: `<div class="alh-pin ${done ? "done" : "open"}${n > 1 ? " multi" : ""}" role="button" aria-label="${Map.escapeHtml(names)}"><span>${label}</span></div>`,
+            iconSize: [44, 54],
+            iconAnchor: [22, 52],
+        });
+    }
+
+    static addLabs = () => {
+        if (!Labs.labs) return;
+        const groups = Map.groupLabs();
+        const keys = groups.map(g => g.key);
+        this.map.eachLayer(layer => {
+            if (layer.options.hasOwnProperty("lab_id") && !keys.includes(layer.options.group_key)) {
+                this.map.removeLayer(layer);
+            }
+        });
+        const existing = {};
+        this.map.eachLayer(layer => {
+            if (layer.options.hasOwnProperty("lab_id")) existing[layer.options.group_key] = layer;
+        });
+        groups.forEach(g => {
+            const ids = g.labs.map(l => l.id);
+            if (existing[g.key]) {
+                existing[g.key].setIcon(Map.pinIcon(g));
+                existing[g.key].options.lab_ids = ids;
+                return;
+            }
+            const marker = L.marker([g.lat, g.lng], {
+                icon: Map.pinIcon(g),
+                lab_id: ids[0],
+                lab_ids: ids,
+                group_key: g.key,
+                keyboard: true,
+                riseOnHover: true,
+            }).addTo(this.map);
+            marker.on("click", () => {
+                document.dispatchEvent(new CustomEvent("alh-open-sheet", {detail: {ids: marker.options.lab_ids}}));
+            });
+        });
+    }
+
+    static refreshPins = () => {
+        if (!this.map) return;
+        this.addLabs();
+    }
+
+    static setStatus = (text, warn = false) => {
+        const el = document.getElementById("alh-map-status");
+        if (!el) return;
+        el.textContent = text || "";
+        el.classList.toggle("warn", !!warn);
+        el.classList.toggle("hidden", !text);
+    }
+
+    static reportArea = (labs) => {
+        const list = labs && Array.isArray(labs.labs) ? labs.labs : [];
+        const advs = new Set(list.map(l => l.adventure_id)).size;
+        if (!list.length) {
+            Map.setStatus("Hier wurden keine Adventure Labs gefunden. Verschiebe die Karte oder suche einen anderen Ort.", true);
+        } else {
+            Map.setStatus(list.length + " Stationen in " + advs + " Adventure Labs. Tippe auf einen Pin zum Antworten.");
+        }
+    }
+
+    // Loads the stations around the current map center (anywhere in the world).
+    static searchArea = () => new Promise((resolve) => {
+        if (!this.map) return resolve(null);
+        const center = this.map.getCenter();
+        Promise.all([
+            st.getSetting("block-size"),
+            st.getSetting("hide-logged"),
+        ]).then(([block_size, hide_logged]) => {
+            const bounds = this.map.getBounds();
+            const view_km = Math.max(this.map.distance(bounds._southWest, bounds._northEast), 1) / 1000;
+            const size = Math.min(Math.max(view_km, Math.abs(+block_size) || 15), 60);
+            this.position = new Location(center);
+            this.zoom = this.map.getZoom();
+            this.block_size = size;
+            Map.area_loading = true;
+            Map.setStatus("Stationen werden geladen …");
+            Labs.getReadData({
+                block_size: size * (hide_logged ? -1 : +1),
+                filters: localStorage.getItem(config.filters_key),
+                latitude: center.lat,
+                longitude: center.lng,
+            }).then(labs => {
+                Labs.replaceArea(labs);
+                Map.reportArea(labs);
+                resolve(labs);
+            }).catch(err => {
+                console.warn("Area search failed", err);
+                Map.setStatus("Die Stationen konnten nicht geladen werden. Bitte prüfe das Internet und versuche es erneut.", true);
+                resolve(null);
+            }).finally(() => {
+                Map.area_loading = false;
+            });
+        });
+    })
+
+    static goTo = (lat, lng, zoom = 14) => {
+        this.position = null;
+        this.map.setView([lat, lng], zoom);
+        return Map.searchArea();
     }
 
     static updateLabs = () => {
@@ -340,6 +459,7 @@ export default class Map {
                 this.position.longitude + delta / Math.cos(this.position.phi)
             ]];
             this.map.fitBounds(bounds);
+            if (this.map.getZoom() < 14) this.map.setZoom(14);
             this.zoom = this.map.getZoom()
             this.block_size = block_size
             return bounds;

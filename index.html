@@ -14,7 +14,7 @@
             content="default-src 'self';
                 script-src 'self' 'unsafe-inline' https://*.paypal.com https://*.paypalobjects.com;
                 style-src 'self' 'unsafe-inline' https://*.paypal.com;
-                connect-src 'self' https://heron.alwaysdata.net/ https://*.paypal.com;
+                connect-src 'self' https://heron.alwaysdata.net/ https://nominatim.openstreetmap.org https://*.paypal.com;
                 frame-src  https://www.youtube-nocookie.com/embed/ https://*.paypal.com;
                 img-src 'self' blob: data:
                     https://gsmediadata.blob.core.windows.net/mediacontainer/
@@ -94,12 +94,22 @@
     <a id="hash" class="hidden"></a>
     <input id="friend-bits" class="debug" data-setting-default="196672" type="number" style="height: 0.9rem; width:4rem;"/>
 </header>
+<nav id="alh-tabs" aria-label="Ansicht wählen">
+    <label for="symbol-map" class="alh-tab" id="alh-tab-map">Karte</label>
+    <label for="symbol-labs" class="alh-tab" id="alh-tab-list">Liste</label>
+</nav>
 <main>
     <div id="labs">Labs (Loading)</div>
     <div id="map">Map (Loading)</div>
     <div id="settings" data-changes="[]">Settings (Loading)</div>
     <div id="page">Page (loading)</div>
 </main>
+<div id="alh-sheet" class="alh-sheet hidden" role="dialog" aria-modal="false" aria-labelledby="alh-sheet-title">
+    <div class="alh-sheet-handle" aria-hidden="true"></div>
+    <button type="button" id="alh-sheet-close" class="alh-sheet-close" aria-label="Schließen">Schließen</button>
+    <div id="alh-sheet-pick" class="alh-sheet-pick hidden"></div>
+    <div id="alh-sheet-content"></div>
+</div>
 <footer>
     <div id="location" class="left">Getting Location</div>
     <div style="float:right; margin-left: auto; white-space: nowrap; ">
@@ -116,5 +126,6 @@
 </footer>
 <script type="module" src="app.js"></script>
 <script type="module" src="js/helper-events.js"></script>
+<script type="module" src="js/map-answer.js"></script>
 </body>
 </html>

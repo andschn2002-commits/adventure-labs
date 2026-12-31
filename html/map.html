@@ -1,3 +1,15 @@
+<div id="alh-map-tools">
+    <form id="alh-place-form" class="alh-place-form" role="search" autocomplete="off">
+        <input id="alh-place-input" type="search" enterkeyhint="search" placeholder="Ort suchen, zum Beispiel Wien" aria-label="Ort suchen" />
+        <button type="submit" id="alh-place-button" class="alh-tool-btn">Suchen</button>
+    </form>
+    <div id="alh-place-results" class="alh-place-results hidden" role="listbox" aria-label="Gefundene Orte"></div>
+    <div class="alh-map-actions">
+        <button type="button" id="alh-area-search" class="alh-tool-btn alh-area-btn">In diesem Gebiet suchen</button>
+        <button type="button" id="alh-my-position" class="alh-tool-btn">Mein Standort</button>
+    </div>
+    <div id="alh-map-status" class="alh-map-status" role="status" aria-live="polite"></div>
+</div>
 <template id="map_template">
     <div id="map-${id}" class="map border-${color}">
         <div class="title text-accent"><span class="${linear_class}">${_nr}</span>) ${title}</div>

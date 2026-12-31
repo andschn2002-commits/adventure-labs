@@ -15,9 +15,9 @@
                 <div class="flag"></div>
             </label>
         </div>
-        <div class="details blur">
+        <div class="details blur alh-unloaded">
             <label for="themes-${id}" class="flex">
-                <div class="owner">The Pythons</div>
+                <div class="owner"></div>
                 <div>
                 <span class="location">${position}</span>
                 </div>
@@ -44,14 +44,13 @@
                 </div>
             </label>
             <div class="video"></div>
-            <label for="details-${id}" class="description">
-                Lorem ipsum dolor sit amet, consectetur adipiscing elit,
-                sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
-                Romani ite domum.
-            </label>
-            <label for="details-${id}" class="challenge">
-                What is the airspeed velocity of an unladen swallow?
-            </label>
+            <div class="alh-placeholder">
+                <div class="alh-placeholder-title">Tippe hier, um die Station zu laden</div>
+                <div class="alh-placeholder-text">Dann erscheinen die Beschreibung, die Frage und das Antwortfeld.</div>
+                <div class="alh-placeholder-loading">Station wird geladen …</div>
+            </div>
+            <label for="details-${id}" class="description alh-real"></label>
+            <label for="details-${id}" class="challenge alh-real"></label>
             <div class="answer" data-stage="${id}">
                 <div class="alh-question-label" data-i18n-key="alh-your-answer">Deine Antwort</div>
                 <div class="alh-choices" role="group" aria-label="Antwortmöglichkeiten"></div>

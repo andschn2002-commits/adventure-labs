@@ -367,7 +367,10 @@ const logLab = (id) => {
                         journal.innerHTML = html;
                         journal.classList.remove("hidden");
                     }
-                    du.setChecked("symbol-popup");
+                    // Only show the popup when there is a journal to read.
+                    if (html.trim()) {
+                        du.setChecked("symbol-popup");
+                    }
                     if (res.hasOwnProperty("rating")) {
                         rateAdventure(res);
                     }
@@ -789,10 +792,18 @@ const init = () => {
     if ("serviceWorker" in navigator) {
         window.addEventListener("load", function() {
             navigator.serviceWorker
-                .register("./sw.js", {type: "module"})
+                .register("./sw.js", {type: "module", updateViaCache: "none"})
                 .then(reg => SW_REGISTRATION = reg)
                 .catch(err => console.error("service worker not registered", err))
         })
+        // Reload once when a new version takes over, so the installed app shows the update.
+        const hadController = !!navigator.serviceWorker.controller;
+        let alhReloading = false;
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+            if (!hadController || alhReloading) return;
+            alhReloading = true;
+            window.location.reload();
+        });
         navigator.serviceWorker.addEventListener("message", (e) => {
              addMessage(e.data);
             if (e.data.startsWith("id-")) {
@@ -1060,7 +1071,8 @@ document.addEventListener("click", (e) => {
 
         // Map
         if (target.id.startsWith("map-")) {
-            return Labs.openLab(target.id.slice(4));
+            document.dispatchEvent(new CustomEvent("alh-open-sheet", {detail: {ids: [target.id.slice(4)]}}));
+            return;
         }
 
         // Update
@@ -1218,19 +1230,18 @@ document.addEventListener("change", (e) => {
     }
 
     if (e.target.id.startsWith("details-")) {
-        if (document
-            .getElementById("id"+e.target.id.slice(8))
-            .getElementsByClassName("details")[1]
-            .classList
-            .contains("blur")
-        ) {
+        const detailNode = document.getElementById("id"+e.target.id.slice(8));
+        const detailBox = detailNode && detailNode.getElementsByClassName("details")[1];
+        if (e.target.checked && detailBox && detailBox.classList.contains("blur")) {
+            detailBox.classList.add("alh-loading");
             Labs
-                .getDetail(e.target.id.slice(8)) // Remove the first 8 characters
+                .getDetail(e.target.id.slice(8))
                 .then(lab => Labs.showDetail(lab))
                 .catch(err => {
                     console.warn("Station details could not be loaded", err);
                     Labs.showDetailError(e.target.id.slice(8));
                 })
+                .finally(() => detailBox.classList.remove("alh-loading"))
             ;
         }
         if (e.target.checked) {
