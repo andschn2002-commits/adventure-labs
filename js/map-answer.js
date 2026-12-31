@@ -4,6 +4,7 @@
 import Labs from "./labs.js";
 import Map from "./map.js";
 import Helper from "./helper.js";
+import { distanceMeters } from "./lab-cache.js";
 
 const sheet = () => document.getElementById("alh-sheet");
 let currentId = null;
@@ -54,7 +55,8 @@ function renderPicker() {
 
 function renderLoading(lab) {
     const c = document.getElementById("alh-sheet-content");
-    c.innerHTML = headHtml(lab) + '<div class="alh-sheet-loading">Station wird geladen …</div>';
+    const primary = lab && lab.id ? arrivalHtml(lab) + primaryOpenHtml(lab) : "";
+    c.innerHTML = headHtml(lab) + primary + '<div class="alh-sheet-loading">Station wird geladen …</div>';
 }
 
 function headHtml(lab) {
@@ -76,10 +78,16 @@ function renderStation(lab) {
     const color = lab.color || "sky";
     const desc = (lab.description || "").trim().replace(/\n/g, "<br />");
     const saved = Helper.getStage(lab.id);
+    const oldWrap = c.querySelector(".alh-sheet-answer-wrap");
+    const expanded = !!(oldWrap && oldWrap.dataset.stage === lab.id && !oldWrap.classList.contains("hidden"));
     c.innerHTML = headHtml(lab) +
+        arrivalTop(lab) +
         '<div class="lab border-' + esc(color) + ' alh-sheet-lab" data-sheet-lab="' + esc(lab.id) + '">' +
         (desc ? '<div class="description">' + desc + '</div>' : "") +
         '<div class="challenge">' + (lab.question || "") + '</div>' +
+        '<button type="button" class="alh-answer-toggle" data-toggle-answer aria-expanded="' + String(expanded) + '">' +
+        (expanded ? 'Antwortfeld ausblenden' : 'Antwort hier eintragen') + '</button>' +
+        '<div class="alh-sheet-answer-wrap' + (expanded ? '' : ' hidden') + '" data-stage="' + esc(lab.id) + '">' +
         '<div class="answer" data-stage="' + esc(lab.id) + '">' +
         '<div class="alh-question-label">Deine Antwort</div>' +
         '<div class="alh-choices" role="group" aria-label="Antwortmöglichkeiten"></div>' +
@@ -87,11 +95,10 @@ function renderStation(lab) {
         '<input class="alh-answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Deine Antwort" placeholder="Antwort eingeben" />' +
         '<div class="alh-actions">' +
         '<button type="button" data-id="' + esc(lab.id) + '" class="log-button alh-btn alh-btn-check">Antwort prüfen</button>' +
-        '<button type="button" data-id="' + esc(lab.id) + '" class="alh-open-button alh-btn alh-btn-open">In Adventure Lab öffnen</button>' +
         '</div>' +
         '<div class="alh-result" role="status" aria-live="polite"></div>' +
         '<div class="alh-far-hint"></div>' +
-        '</div>' +
+        '</div></div>' +
         '<div class="alh-progress" data-adventure="' + esc(lab.adventure_id || "") + '"></div>' +
         '</div>' +
         '<button type="button" class="alh-sheet-tolist" data-goto-list="' + esc(lab.id) + '">In der Liste anzeigen</button>';
@@ -122,6 +129,7 @@ function renderStation(lab) {
 function renderError(lab, id) {
     const c = document.getElementById("alh-sheet-content");
     c.innerHTML = headHtml(lab || {id}) +
+        (lab && lab.id ? arrivalHtml(lab) + primaryOpenHtml(lab) : "") +
         '<div class="alh-result offline alh-sheet-error">Die Station konnte nicht geladen werden. Bitte prüfe deine Internetverbindung.</div>' +
         '<button type="button" class="alh-btn alh-btn-open" data-retry="' + esc(id) + '">Erneut versuchen</button>';
 }
@@ -346,3 +354,252 @@ function placeDesktopPanel() {
 new MutationObserver(placeDesktopPanel).observe(document.body, {attributes: true, attributeFilter: ["class"]});
 window.addEventListener("resize", placeDesktopPanel);
 window.addEventListener("load", placeDesktopPanel);
+
+function arrivalTop(lab) { return arrivalHtml(lab) + primaryOpenHtml(lab); }
+
+// Version 1.0.4: open the nearest unfinished station on arrival, using real GPS.
+const AUTO_KEY = "alh_auto_open";
+let liveFix = null;
+let typingAt = 0;
+let typingField = null;
+let autoTimer = null;
+let arrivalId = null;
+const handledArrivals = new Set();
+
+function autoEnabled() {
+    try { return localStorage.getItem(AUTO_KEY) !== "off"; } catch { return true; }
+}
+
+function primaryOpenHtml(lab) {
+    return '<div class="alh-primary-open" data-primary="' + esc(lab.id) + '">' +
+        '<button type="button" data-id="' + esc(lab.id) + '" class="alh-open-button alh-btn alh-btn-official">In Adventure Lab öffnen</button>' +
+        '<div class="alh-primary-info">Hier direkt in der offiziellen App antworten.</div>' +
+        '<div class="alh-primary-feedback" role="status" aria-live="polite"></div>' +
+        '</div>';
+}
+
+function arrivalHtml(lab) {
+    return arrivalId && arrivalId === lab.id
+        ? '<div class="alh-arrival" role="status">Du bist bei: ' + esc(lab.title || "Station") + '</div>'
+        : "";
+}
+
+document.addEventListener("click", e => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const toggle = t.closest("[data-toggle-answer]");
+    if (toggle) {
+        const area = sheet().querySelector(".alh-sheet-answer-wrap");
+        if (area) {
+            const show = area.classList.contains("hidden");
+            area.classList.toggle("hidden", !show);
+            toggle.setAttribute("aria-expanded", String(show));
+            toggle.textContent = show ? "Antwortfeld ausblenden" : "Antwort hier eintragen";
+        }
+    }
+});
+
+document.addEventListener("alh-opened-official", e => {
+    const d = e.detail || {};
+    const area = sheet().querySelector(".alh-primary-open");
+    if (!area || area.dataset.primary !== d.id) return;
+    const box = area.querySelector(".alh-primary-feedback");
+    box.textContent = "";
+    if (d.answer) {
+        box.textContent = d.copied
+            ? "Deine gespeicherte Antwort ist kopiert."
+            : "Kopieren hat nicht geklappt. Deine Antwort: " + d.answer;
+    }
+    if (!d.opened) {
+        const a = document.createElement("a");
+        a.href = d.url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.className = "alh-primary-link";
+        a.textContent = "Hier tippen, um Adventure Lab zu öffnen";
+        box.appendChild(a);
+    }
+});
+
+function isTyping(targetId) {
+    const active = document.activeElement;
+    const check = field => {
+        if (!field || !document.contains(field)) return false;
+        if (!field.matches("textarea, select, input.alh-answer-input, #alh-place-input, input[type='text'], input[type='search']")) return false;
+        const box = field.closest(".answer");
+        if (box && box.dataset.stage === targetId) {
+            // Preserve the same station if the user is typing there in the list:
+            // switching views would still interrupt typing.
+        }
+        return true;
+    };
+    if (check(active)) {
+        // A focused field counts as typing while the user is actively using it.
+        if (Date.now() - typingAt < 30000 || active === typingField) {
+            if (Date.now() - typingAt < 30000) return true;
+        }
+        if (active.classList.contains("alh-answer-input") && typingField === active && Date.now() - typingAt < 60000) return true;
+    }
+    return false;
+}
+
+document.addEventListener("input", e => {
+    const f = e.target;
+    if (f && f.matches && f.matches("input, textarea, select")) {
+        typingAt = Date.now();
+        typingField = f;
+    }
+});
+
+document.addEventListener("focusout", () => {
+    window.setTimeout(() => evaluateArrival(), 100);
+});
+
+function stationDistance(lab) {
+    if (!liveFix || !lab) return Infinity;
+    const lat = parseFloat(lab.location_latitude);
+    const lng = parseFloat(lab.location_longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return Infinity;
+    return distanceMeters(liveFix.lat, liveFix.lng, lat, lng);
+}
+
+function evaluateArrival() {
+    if (!liveFix || document.hidden) return;
+    const labs = Labs.labs || [];
+    const byId = new globalThis.Map(labs.map(l => [l.id, l]));
+
+    // Reset an arrival when the user has moved away.
+    for (const id of Array.from(handledArrivals)) {
+        const lab = byId.get(id) || Helper.loadDetail(id);
+        if (!lab) continue;
+        const radius = parseFloat(lab.geofencing_radius);
+        const d = stationDistance(lab);
+        if (!Number.isFinite(radius) || d > radius + 15) handledArrivals.delete(id);
+    }
+    if (arrivalId) {
+        const lab = labById(arrivalId);
+        const radius = lab ? parseFloat(lab.geofencing_radius) : NaN;
+        if (!lab || !Number.isFinite(radius) || stationDistance(lab) > radius + 15) {
+            arrivalId = null;
+            sheet().querySelectorAll(".alh-arrival").forEach(el => el.remove());
+        }
+    }
+    if (!autoEnabled()) return;
+
+    const inRange = [];
+    for (const lab of labs) {
+        const radius = parseFloat(lab.geofencing_radius);
+        const d = stationDistance(lab);
+        if (Number.isFinite(radius) && d <= radius && !isDone(lab.id)) {
+            const saved = Helper.getStage(lab.id);
+            // Respect stations the server already reports as completed.
+            if (lab.color === "yellow" && !(saved && saved.status !== "correct")) continue;
+            inRange.push({lab, d});
+        }
+    }
+    inRange.sort((a, b) => a.d - b.d);
+    const next = inRange.find(x => !handledArrivals.has(x.lab.id));
+    if (!next) return;
+
+    const id = next.lab.id;
+    if (isTyping(id)) {
+        if (!autoTimer) {
+            autoTimer = window.setTimeout(() => {
+                autoTimer = null;
+                evaluateArrival();
+            }, 1000);
+        }
+        return;
+    }
+
+    // One opening for this arrival. Other stations at the same spot are offered
+    // in the same panel instead of opening one after another.
+    handledArrivals.add(id);
+    const others = inRange.filter(x => x.lab.id !== id).map(x => x.lab.id);
+    others.forEach(other => handledArrivals.add(other));
+    arrivalId = id;
+
+    const mapRadio = document.getElementById("symbol-map");
+    if (mapRadio && !mapRadio.checked) {
+        mapRadio.checked = true;
+        mapRadio.dispatchEvent(new Event("change", {bubbles: true}));
+    }
+    document.getElementById("symbol-menu").checked = false;
+
+    const alreadyOpen = !sheet().classList.contains("hidden") && currentId === id;
+    if (alreadyOpen) {
+        if (!sheet().querySelector(".alh-arrival")) {
+            document.getElementById("alh-sheet-content").insertAdjacentHTML("afterbegin", arrivalHtml(next.lab));
+        }
+    } else {
+        currentId = id;
+        openSheet([id, ...others]);
+    }
+    // Bring the reached station into view if the map shows another area.
+    window.setTimeout(() => {
+        if (!Map.map || currentId !== id || sheet().classList.contains("hidden")) return;
+        try {
+            Map.map.invalidateSize({pan: false});
+            const ll = window.L.latLng(+next.lab.location_latitude, +next.lab.location_longitude);
+            if (!Map.map.getBounds().pad(-0.1).contains(ll)) {
+                Map.map.panTo(ll, {animate: false});
+            }
+        } catch (err) {
+            console.warn("Map could not show the station", err);
+        }
+    }, 100);
+
+    try {
+        if (navigator.vibrate) navigator.vibrate(150);
+    } catch {}
+
+    // Some browsers allow opening the official app automatically.
+    // iPhone normally blocks this, so the large button always remains available.
+    try {
+        const url = Helper.labLink(next.lab);
+        const saved = Helper.getStage(id);
+        if (saved && saved.answer) {
+            // Reuse the existing action, which also copies the saved answer.
+            Helper.openInAdventureLab(id, next.lab);
+        } else {
+            window.open(url, "_blank");
+        }
+    } catch (err) {
+        console.warn("Official app could not be opened automatically", err);
+    }
+}
+
+document.addEventListener("alh-gps", e => {
+    liveFix = e.detail;
+    evaluateArrival();
+});
+document.addEventListener("alh-labs-shown", () => {
+    if (liveFix) evaluateArrival();
+});
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) evaluateArrival();
+});
+
+function syncAutoSwitch() {
+    const sw = document.getElementById("alh-auto-open");
+    if (!sw) return;
+    const on = autoEnabled();
+    sw.checked = on;
+    const state = document.getElementById("alh-auto-open-state");
+    if (state) state.textContent = on ? "Ein" : "Aus";
+}
+document.addEventListener("change", e => {
+    if (e.target && e.target.id === "alh-auto-open") {
+        try { localStorage.setItem(AUTO_KEY, e.target.checked ? "on" : "off"); } catch {}
+        syncAutoSwitch();
+        if (e.target.checked) evaluateArrival();
+    }
+});
+new MutationObserver(() => {
+    const sw = document.getElementById("alh-auto-open");
+    if (sw && !sw.dataset.ready) {
+        sw.dataset.ready = "1";
+        syncAutoSwitch();
+    }
+}).observe(document.getElementById("settings"), {childList: true, subtree: true});
+syncAutoSwitch();

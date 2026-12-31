@@ -43,19 +43,14 @@ const Helper = {
     labLookup: null,
 
     // Checking an answer on the server is only possible at the station.
+    // Only a GPS position received while the app is open unlocks a station.
+    livePosition: null,
+
     canCheck(id) {
         let lab = this.labLookup ? this.labLookup(id) : null;
         if (!lab) lab = Cache.getDetail(id);
-        if (!lab) return false;
-        let latRaw, lngRaw;
-        try {
-            latRaw = localStorage.getItem("current_latitude");
-            lngRaw = localStorage.getItem("current_longitude");
-        } catch {
-            return false;
-        }
-        if (latRaw === null || lngRaw === null || latRaw === "" || lngRaw === "") return false;
-        const lat = parseFloat(latRaw), lng = parseFloat(lngRaw);
+        if (!lab || !this.livePosition) return false;
+        const lat = this.livePosition.lat, lng = this.livePosition.lng;
         const slat = parseFloat(lab.location_latitude), slng = parseFloat(lab.location_longitude);
         const radius = parseFloat(lab.geofencing_radius);
         if (![lat, lng, slat, slng, radius].every(Number.isFinite)) return false;
@@ -534,6 +529,9 @@ const Helper = {
                 res.appendChild(a);
             });
         }
+        document.dispatchEvent(new CustomEvent("alh-opened-official", {
+            detail: {id, url, copied, answer: answer ? this.labelFor(id, answer) : "", opened: !!win}
+        }));
         return { url, copied, answer };
     },
 };

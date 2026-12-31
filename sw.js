@@ -1,4 +1,4 @@
-// Adventure Labs Helfer v1.0.3
+// Adventure Labs Helfer v1.0.4
 import config from "./js/config.js"
 
 const assets = [

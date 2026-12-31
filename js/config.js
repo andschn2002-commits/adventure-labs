@@ -1,7 +1,7 @@
 export default class Config {
 
     static name = "Adventure Labs Helfer";
-    static version = "v1.0.3";
+    static version = "v1.0.4";
     static original_version = "Power Walk Adventure v0.7.0.5";
 
     // Heron Island S23.44240 E151.91500

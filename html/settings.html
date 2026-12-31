@@ -34,6 +34,16 @@
     Enter your geocaching.com credentials to be able to log labs and see your logged labs.
     See <a href="https://friendsoftheheron.github.io">friendsoftheheron.github.io</a> for more information.
 </div>
+<div class="alh-auto-setting">
+    <label for="alh-auto-open" class="alh-auto-label">
+        <span>Stationen automatisch öffnen</span>
+        <span class="alh-auto-control">
+            <span id="alh-auto-open-state">Ein</span>
+            <input type="checkbox" id="alh-auto-open" role="switch" checked />
+        </span>
+    </label>
+    <div class="alh-auto-text">Kommt dein Handy in die Nähe einer Station, öffnet sich diese Station von selbst. Dafür wird dein echter Standort verwendet.</div>
+</div>
 <form method="post" action="javascript:void(0);">
 <div class="grid-auto-auto">
     <label for="username" class="colon" data-i18n-key="settings-username">Username</label>
@@ -60,8 +70,7 @@
     <label for="notification-distance" class="colon" data-i18n-key="settings-notification-distance">Notif. dist.</label>
     <div class="flex"><input id="notification-distance" data-setting-default="0" type="number">&nbsp;m</div>
 
-    <label for="update-interval" class="colon" data-i18n-key="settings-update-interval">Update interval</label>
-    <div class="flex"><input id="update-interval" data-setting-default="0" type="number">&nbsp;s</div>
+    <input id="update-interval" class="hidden" data-setting-default="0" type="hidden">
 
     <label for="data-url" class="colon debug" data-i18n-key="settings-data-url">Data URL</label>
     <div class="debug"><input id="data-url" data-setting-default="" value=""></div>
@@ -75,11 +84,7 @@
         <label for="hide-logged" class="small" data-i18n-key="settings-hide-logged-explanation">Removes labs after logging</label>
     </div>
 
-    <label for="high-accuracy" class="colon" data-i18n-key="settings-high-accuracy">High accuracy</label>
-    <div>
-        <input id="high-accuracy" data-setting-default="" type="checkbox">
-        <label for="high-accuracy" class="small" data-i18n-key="settings-high-accuracy-explanation">May increase power consumption</label>
-    </div>
+    <input id="high-accuracy" class="hidden" data-setting-default="" type="checkbox">
 
     <!--
         Filter part

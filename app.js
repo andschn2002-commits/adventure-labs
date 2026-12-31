@@ -217,7 +217,13 @@ const changedPosition = (position, type="?") => {
     if (Map.marker) {
         Map.marker.setLatLng([position.coords.latitude, position.coords.longitude]);
     }
+    Helper.livePosition = {
+        lat: Number(position.coords.latitude),
+        lng: Number(position.coords.longitude),
+        time: Date.now()
+    };
     Map.center();
+    document.dispatchEvent(new CustomEvent("alh-gps", {detail: Helper.livePosition}));
 
     const fetch_position = new Location(
         localStorage.getItem(config.fetched_latitude),
@@ -234,65 +240,38 @@ const changedPosition = (position, type="?") => {
 }
 
 const watchLocation = (() => {
-    let watch_id = 0
-    let interval_id = 0;
-    return () => {
+    let watch_id = null;
+    let started = false;
+    const start = () => {
         if (!navigator.geolocation) {
-            du.setInnerHtml(
-                "location",
-                "Browser doesn't support the Geolocation API"
-            );
+            du.setInnerHtml("location", "Dieser Browser kann deinen Standort nicht bestimmen.");
             return;
         }
-        if (watch_id) {
+        if (watch_id !== null) {
             navigator.geolocation.clearWatch(watch_id);
-            watch_id = 0;
+            watch_id = null;
         }
-        if (interval_id) {
-            window.clearInterval(interval_id);
-            interval_id = 0;
-        }
-        Promise.all([
-            st.getSetting("update-interval"),
-            st.getSetting("high-accuracy"),
-        ]).then(([update_interval, high_accuracy]) => {
-            if (0 === +update_interval) {
-                watch_id = window.navigator.geolocation.watchPosition(
-                    changedPosition,
-                    (error) => du.setInnerHtml("location", error.message),
-                    {enableHighAccuracy: high_accuracy},
-                );
-                addMessage("watchPosition: " + watch_id);
-            } else if (0 < update_interval) {
-                interval_id = window.setInterval(
-                    () => {
-                        window.navigator.geolocation.getCurrentPosition(
-                            (position) => changedPosition(position, "interval"),
-                            (error) => du.setInnerHtml("location", error.message),
-                            {enableHighAccuracy: high_accuracy},
-                        )
-                    },
-                    update_interval * 1000
-                );
-                addMessage("setInterval: " + interval_id);
-            } else {
-                changedPosition(
-                    {
-                        coords: {
-                            latitude: 52.0880131,
-                            longitude: 5.1273913,
-                            heading: 314,
-                        },
-                        timestamp: Math.floor(Date.now() / 86400000) * 86400000 -
-                            2 * 3600000 +
-                            16 * 3600000 + 18 * 60000 + 3 * 1000
-                            // 1.61803398875
-                    },
-                    "D"
-                )
-            }
-        })
-    }
+        watch_id = navigator.geolocation.watchPosition(
+            position => changedPosition(position, "gps"),
+            error => {
+                // Permission denied: forget the position. Brief GPS problems keep only a recent fix.
+                if (error.code === 1 || !Helper.livePosition || Date.now() - Helper.livePosition.time > 30000) {
+                    Helper.livePosition = null;
+                }
+                du.setInnerHtml("location", error.code === 1
+                    ? "Standort nicht erlaubt. Bitte erlaube den Standort für diese App."
+                    : "Dein Standort kann gerade nicht bestimmt werden.");
+            },
+            {enableHighAccuracy: true, maximumAge: 0, timeout: 20000}
+        );
+    };
+    document.addEventListener("visibilitychange", () => {
+        if (started && !document.hidden) start();
+    });
+    return () => {
+        started = true;
+        start();
+    };
 })()
 
 const enableNotifications = () => {
@@ -916,8 +895,11 @@ const main = () => {
             Promise.all([
                 st.getSetting("primary-page"),
             ]).then(([primary_page]) => {
-                // Adventure Labs Helfer works without an account, so start on the labs list
-                du.setChecked("symbol-" + (primary_page || "labs"));
+                // Keep the map if an arriving station was already opened automatically.
+                if (!document.body.classList.contains("alh-sheet-open")) {
+                    // Adventure Labs Helfer works without an account, so start on the labs list
+                    du.setChecked("symbol-" + (primary_page || "labs"));
+                }
             })
         });
     du

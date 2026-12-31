@@ -412,6 +412,7 @@ export default class Labs {
             this.showLab(lab, template, labs_holder)
         })
         Helper.updateProgressViews();
+        document.dispatchEvent(new CustomEvent("alh-labs-shown"));
         return labs_holder;
     }
 

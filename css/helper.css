@@ -1169,3 +1169,104 @@ main { overscroll-behavior: contain; }
 @media (min-width: 900px) {
     .alh-sheet .answer .alh-actions button { padding-left: 0.5rem; padding-right: 0.5rem; font-size: 1rem; }
 }
+
+/* ===== Version 1.0.4: Station automatisch öffnen, direkt in Adventure Lab ===== */
+.alh-arrival {
+    margin: 0.5rem 0 0;
+    padding: 0.7rem 0.85rem;
+    border-radius: 0.9rem;
+    background: var(--alh-ok-bg);
+    color: var(--alh-ok);
+    font-size: 1.2rem;
+    font-weight: 400;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+.alh-sheet-head + .alh-arrival,
+.alh-sheet-head + .alh-primary-open { margin-top: 0.7rem; }
+
+#alh-sheet button.alh-btn-official {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 4.6rem;
+    padding: 0.8rem 1rem;
+    border: 2px solid var(--alh-accent) !important;
+    border-radius: 1rem;
+    background: var(--alh-accent) !important;
+    color: #ffffff !important;
+    font-size: 1.35rem;
+    font-weight: 400;
+    line-height: 1.2;
+    text-align: center;
+    cursor: pointer;
+}
+.alh-primary-open { margin-top: 0.65rem; }
+.alh-primary-info {
+    margin-top: 0.35rem;
+    text-align: center;
+    color: var(--alh-muted);
+    font-size: 0.95rem;
+}
+.alh-primary-feedback:empty { display: none; }
+.alh-primary-feedback {
+    margin-top: 0.4rem;
+    padding: 0.5rem 0.7rem;
+    border-radius: 0.7rem;
+    background: var(--alh-accent-soft);
+    font-size: 1rem;
+    text-align: center;
+}
+.alh-primary-link {
+    display: block;
+    margin-top: 0.25rem;
+    color: var(--alh-accent);
+    text-decoration: underline;
+}
+.alh-sheet button.alh-answer-toggle,
+.alh-answer-toggle {
+    display: inline-block;
+    margin: 0.5rem 0 0.2rem;
+    padding: 0.3rem 0;
+    min-height: 2.2rem;
+    border: none !important;
+    background: transparent !important;
+    color: var(--alh-accent) !important;
+    font-size: 0.95rem;
+    font-weight: 300;
+    text-decoration: underline;
+    text-align: left;
+    cursor: pointer;
+}
+.alh-sheet-answer-wrap.hidden { display: none; }
+.alh-sheet-answer-wrap { padding-top: 0.3rem; }
+
+.alh-auto-setting {
+    margin: 0.8rem 0 1.2rem;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid var(--alh-line);
+    border-radius: 0.9rem;
+    background: var(--alh-card);
+    color: var(--alh-text);
+}
+.alh-auto-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+    font-size: 1.12rem;
+    cursor: pointer;
+}
+.alh-auto-control { display: flex; align-items: center; gap: 0.5rem; flex: none; }
+.alh-auto-control input {
+    width: 1.6rem;
+    height: 1.6rem;
+    accent-color: var(--alh-accent);
+    cursor: pointer;
+}
+.alh-auto-text {
+    margin-top: 0.4rem;
+    color: var(--alh-muted);
+    font-size: 0.95rem;
+}
